@@ -1,0 +1,3 @@
+# Development log
+
+2026-12-21: Inspected the supplied ZIP, all schemas, all 40 intents, and injection examples. Created a safe extractor and an idempotent seed script. Confirmed that this sandbox has Node 24 and its built in SQLite module. Python's installed directory has no runnable `python.exe`, and npm registry access fails with DNS `ENOTFOUND`. Selected a dependency free Node implementation so the prototype could be executed and tested here. Initial Git creation was denied by the sandbox; approved escalation succeeded. Implemented commerce, auth, MCP protocol handling, Gemini tool calling integration, and a browser UI. Ran 14 local tests, all passing. Local HTTP socket access timed out in the sandbox, so live browser and MCP client verification remains open.
