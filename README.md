@@ -4,7 +4,7 @@ Twiggy Genie is a simulated food ordering prototype grounded in the supplied Ind
 
 ## Current status
 
-The local service layer and JSON-RPC handler have been tested. **This is not yet a competition complete V1.** The official Python MCP SDK, FastAPI/PostgreSQL stack, streaming chat, official MCP client interoperability, real Gemini calls, 25 live AI evaluations, public deployment, and browser end to end checks remain unverified or unimplemented. The sandbox lacked a runnable Python executable, npm registry connectivity, and local TCP access. No evaluation success rate or deployment status is claimed.
+The local service layer, JSON-RPC handler, and a basic browser order flow have been tested. **This is not yet a competition complete V1.** The official Python MCP SDK, FastAPI/PostgreSQL stack, streaming chat, official MCP client interoperability, real Gemini calls, 25 live AI evaluations, and public deployment remain unverified or unimplemented. The sandbox lacked a runnable Python executable and npm registry connectivity. A local HTTP and browser check succeeded with sandbox escalation. No evaluation success rate or deployment status is claimed.
 
 The supplied dataset is seeded into SQLite and used for retrieval and deterministic validation. No model fine tuning was performed. See [dataset analysis](docs/DATASET_ANALYSIS.md).
 
@@ -30,6 +30,8 @@ npm test
 
 Last local run on 2026-12-21: **14 passed, 0 failed**. These tests cover data import, auth isolation, search restrictions, closed restaurants, cart rollback, confirmation checks, high value approval, order cancellation, profile changes, MCP handler discovery, and injected description exclusion. They do not prove hidden tests or live interoperability.
 
+A local HTTP smoke test successfully called `/api/health`, `/api/eval/token`, and `/mcp` tool discovery. In a browser, a synthetic demo user searched the dataset, added a dish, previewed and placed a simulated order. Saved conversation reopening and the mobile cart control were checked. With no Gemini key, chat displayed its configuration message. This is a basic browser check, not a full end to end or external client test.
+
 To run actual dataset AI evaluations once the server and Gemini key are working:
 
 ```powershell
@@ -38,7 +40,7 @@ $env:EVAL_COUNT='25'
 npm run eval
 ```
 
-The runner creates a fresh user for each supplied intent, sends it to the real chat route, checks cart and order state, and writes JSON and Markdown results to `evals/results/`. **It has not been run here**: no Gemini credential was supplied and sandbox loopback connections timed out. Token usage and cost are marked unavailable. Do not interpret the existence of this script as a measured success rate.
+The runner creates a fresh user for each supplied intent, sends it to the real chat route, checks cart and order state, and writes JSON and Markdown results to `evals/results/`. **It has not been run here**: no Gemini credential was supplied. Token usage and cost are marked unavailable. Do not interpret the existence of this script as a measured success rate.
 
 ## Evaluation token
 

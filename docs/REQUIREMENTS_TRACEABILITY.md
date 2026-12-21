@@ -11,9 +11,9 @@ Status reflects local evidence on 2026-12-21. “Implemented” means source plu
 | Hours, ETA, cart | `backend/commerce.js:isOpen,eta,mutateCart` | closed restaurant, rollback tests | Implemented locally | No |
 | Confirmation and high value | `backend/commerce.js:preview,approveHighValue,place` | confirmation and high value tests | Implemented locally | No |
 | Order lifecycle | `backend/commerce.js:order,cancel` | direct smoke flow | Partial: cancellation and time transitions need more tests | No |
-| Eight MCP tools | `backend/mcp.js` | handler discovery/invocation test | Partial: direct protocol, no official SDK or external client test | No |
+| Eight MCP tools | `backend/mcp.js` | handler test and local HTTP discovery | Partial: direct protocol, no official SDK or external client test | Local only |
 | Genie agent | `backend/agent.js:chat` | syntax check only | Partial: configured Gemini key and live calls needed | No |
-| Explicit web approval | `frontend/app.js:cartView,bindCart` | code inspection only | Partial: browser test needed | No |
+| Explicit web approval | `frontend/app.js:cartView,bindCart` | browser demo order flow | Implemented locally | Local only |
 | Prompt injection | `backend/commerce.js:search,menu` | injected description exclusion test | Implemented locally | No |
 | SSE, tool trace | `backend/agent.js`, `frontend/app.js` | trace returned in JSON | Partial: no SSE | No |
 | Preference memory | — | — | Not implemented | No |
