@@ -2,13 +2,19 @@
 
 Twiggy Genie is a simulated food ordering prototype grounded in the supplied India AI Open dataset. It imports 120 restaurants and 3,000 dishes, checks diet, allergens, budget and restaurant availability in backend code, and requires a short lived confirmation ID before creating an order. It includes a web UI, Commerce API, MCP style endpoint, and optional hosted Gemini tool calling chat.
 
+## Cloud development first
+
+The canonical repository is [My-Lab-214/twiggy-genie](https://github.com/My-Lab-214/twiggy-genie). Open **Code → Codespaces → Create codespace** in a browser. Its devcontainer installs Python and Node in the cloud. Run `./scripts/dev.sh`, then open forwarded port **5173** in the Codespaces Ports panel. No Python, Node, PostgreSQL or Docker installation is required on your laptop. See the [browser-based cloud workflow](docs/CLOUD_WORKFLOW.md) for secrets, Neon, previews, Render, Vercel, MCP testing and rollback.
+
+The current baseline still runs the Node commerce service on port 3000. The Python/FastAPI, official MCP SDK, PostgreSQL and React migration must pass CI and preview review before it replaces that baseline. A Codespace preview stops with the Codespace; public deployment is a later, separately verified step.
+
 ## Current status
 
 The local service layer, JSON-RPC handler, and a basic browser order flow have been tested. **This is not yet a competition complete V1.** The official Python MCP SDK, FastAPI/PostgreSQL stack, streaming chat, official MCP client interoperability, real Gemini calls, 25 live AI evaluations, and public deployment remain unverified or unimplemented. The sandbox lacked a runnable Python executable and npm registry connectivity. A local HTTP and browser check succeeded with sandbox escalation. No evaluation success rate or deployment status is claimed.
 
 The supplied dataset is seeded into SQLite and used for retrieval and deterministic validation. No model fine tuning was performed. See [dataset analysis](docs/DATASET_ANALYSIS.md).
 
-## Run locally
+## Optional local run
 
 Requires Node.js 24 or later; no `npm install` is required. In PowerShell:
 

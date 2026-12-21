@@ -1,0 +1,25 @@
+{
+  "name": "Twiggy Genie cloud development",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" }
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "forwardPorts": [3000, 5173, 8000],
+  "portsAttributes": {
+    "3000": { "label": "Current commerce API and MCP", "onAutoForward": "notify" },
+    "5173": { "label": "Twiggy Genie frontend", "onAutoForward": "openBrowser" },
+    "8000": { "label": "FastAPI migration backend", "onAutoForward": "notify" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "esbenp.prettier-vscode",
+        "GitHub.vscode-github-actions"
+      ]
+    }
+  },
+  "remoteUser": "vscode"
+}
