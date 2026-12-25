@@ -8,6 +8,7 @@ from fastapi import Depends, FastAPI, Header, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy import func, select
 from backend.app import commerce as c
 from backend.app.db import Conversation, Dish, Message, Restaurant, User, session, utcnow
@@ -45,6 +46,16 @@ eval_hits = defaultdict(deque)
 @app.exception_handler(c.Problem)
 async def problem_handler(request, exc):
     return JSONResponse({'error': {'code': exc.code, 'message': exc.message}}, status_code=exc.status)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_handler(request, exc):
+    return JSONResponse({'error': {'code': 'INVALID_INPUT', 'message': 'Request validation failed'}}, status_code=422)
+
+
+@app.exception_handler(Exception)
+async def internal_handler(request, exc):
+    return JSONResponse({'error': {'code': 'INTERNAL_ERROR', 'message': 'Internal server error'}}, status_code=500)
 
 
 def identity(authorization: str | None = Header(default=None)):

@@ -1,3 +1,5 @@
 # AI usage log
 
 Codex assisted with dataset inspection, architecture, implementation, tests, and documentation. This code was generated with AI assistance. It was checked with `node --check`, dataset seeding, a direct commerce smoke flow, `npm test` (14 passing tests), local HTTP smoke calls, and a browser order flow. The user has not yet reviewed or approved it. Hosted Gemini, an external MCP client, and deployment have not been verified.
+
+2026-12-25: Codex generated the Python/FastAPI/PostgreSQL/MCP code, React UI, CI changes, tests, evaluation runner and documentation. Official MCP SDK documentation was consulted for ASGI mounting, lifespan, stateless HTTP, Host/Origin protection and client transport. PyPI metadata was checked for a compatible `httpx2` version. Local checks: React TypeScript typecheck passed, Vite build passed, and 14 legacy Node tests passed. Python tests could not execute locally because Python and PostgreSQL are unavailable. Static Python parsing found no syntax error but dependency imports were unresolved. No live Gemini call, MCP Inspector test, CI result, public URL, or user review is claimed.

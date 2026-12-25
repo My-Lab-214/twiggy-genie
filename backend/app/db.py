@@ -2,7 +2,7 @@ import os
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from sqlalchemy import (Boolean, CheckConstraint, DateTime, Float, ForeignKey,
-                        Integer, JSON, String, Text, create_engine)
+                        Integer, JSON, Numeric, String, Text, create_engine)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 
@@ -33,7 +33,7 @@ class Profile(Base):
     lng: Mapped[float] = mapped_column(Float)
     diet: Mapped[str] = mapped_column(String(20))
     allergens: Mapped[list] = mapped_column(JSON, default=list)
-    budget: Mapped[int] = mapped_column(Integer)
+    budget: Mapped[int] = mapped_column(Numeric(10, 2))
     version: Mapped[int] = mapped_column(Integer, default=0)
     __table_args__ = (CheckConstraint('budget > 0'),)
 
@@ -62,7 +62,7 @@ class Dish(Base):
     jain_friendly: Mapped[bool] = mapped_column(Boolean)
     spice_level: Mapped[int] = mapped_column(Integer)
     allergens: Mapped[list] = mapped_column(JSON)
-    price: Mapped[int] = mapped_column(Integer)
+    price: Mapped[int] = mapped_column(Numeric(10, 2))
     prep_minutes: Mapped[int] = mapped_column(Integer)
     rating: Mapped[float] = mapped_column(Float)
     __table_args__ = (CheckConstraint('price > 0'), CheckConstraint('spice_level BETWEEN 1 AND 5'))
@@ -73,7 +73,10 @@ class Cart(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey('users.id'), primary_key=True)
     restaurant_id: Mapped[str | None] = mapped_column(ForeignKey('restaurants.id'))
     version: Mapped[int] = mapped_column(Integer, default=0)
-    active_budget: Mapped[int | None] = mapped_column(Integer)
+    constraint_version: Mapped[int] = mapped_column(Integer, default=0)
+    active_budget: Mapped[int | None] = mapped_column(Numeric(10, 2))
+    active_allergens: Mapped[list] = mapped_column(JSON, default=list)
+    active_diet: Mapped[str | None] = mapped_column(String(20))
 
 
 class CartItem(Base):
@@ -91,7 +94,7 @@ class Confirmation(Base):
     cart_version: Mapped[int] = mapped_column(Integer)
     profile_version: Mapped[int] = mapped_column(Integer)
     constraint_version: Mapped[int] = mapped_column(Integer, default=0)
-    total: Mapped[int] = mapped_column(Integer)
+    total: Mapped[int] = mapped_column(Numeric(10, 2))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     high_value_approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -104,7 +107,7 @@ class Order(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey('users.id'), index=True)
     restaurant_id: Mapped[str] = mapped_column(ForeignKey('restaurants.id'))
-    total: Mapped[int] = mapped_column(Integer)
+    total: Mapped[int] = mapped_column(Numeric(10, 2))
     eta_minutes: Mapped[int] = mapped_column(Integer)
     placed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -118,7 +121,7 @@ class OrderItem(Base):
     dish_id: Mapped[str] = mapped_column(ForeignKey('dishes.id'), primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
     quantity: Mapped[int] = mapped_column(Integer)
-    price: Mapped[int] = mapped_column(Integer)
+    price: Mapped[int] = mapped_column(Numeric(10, 2))
     __table_args__ = (CheckConstraint('quantity > 0'), CheckConstraint('price > 0'))
 
 
@@ -129,8 +132,17 @@ class Conversation(Base):
     title: Mapped[str] = mapped_column(String(80))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     constraint_version: Mapped[int] = mapped_column(Integer, default=0)
-    active_budget: Mapped[int | None] = mapped_column(Integer)
+    active_budget: Mapped[int | None] = mapped_column(Numeric(10, 2))
     pending_confirmation_id: Mapped[str | None] = mapped_column(ForeignKey('confirmations.id'))
+
+
+class ConversationConstraint(Base):
+    __tablename__ = 'conversation_constraints'
+    conversation_id: Mapped[str] = mapped_column(ForeignKey('conversations.id'), primary_key=True)
+    diet: Mapped[str | None] = mapped_column(String(20))
+    allergens: Mapped[list] = mapped_column(JSON, default=list)
+    budget: Mapped[int | None] = mapped_column(Integer)
+    version: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class Message(Base):

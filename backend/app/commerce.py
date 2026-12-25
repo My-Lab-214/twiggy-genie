@@ -56,7 +56,9 @@ def get_profile(db, uid):
 
 
 def public_profile(p):
-    return {k: getattr(p, k) for k in ('city', 'address', 'lat', 'lng', 'diet', 'allergens', 'budget', 'version')}
+    value = {k: getattr(p, k) for k in ('city', 'address', 'lat', 'lng', 'diet', 'allergens', 'budget', 'version')}
+    value['budget'] = int(value['budget'])
+    return value
 
 
 def user_public(u):
@@ -128,15 +130,20 @@ def update_profile(db, uid, data):
     lat, lng = city_location(db, city)
     diet = data.get('diet', p.diet)
     demand(diet in DIETS, 'INVALID_DIET', 'Invalid diet')
-    budget = integer(data.get('budget', p.budget), 1, 100000, 'budget')
+    budget = integer(data.get('budget', int(p.budget)), 1, 100000, 'budget')
     allergens = normalize_allergens(data.get('allergens', p.allergens))
     address = str(data.get('address', p.address)).strip()
     demand(1 <= len(address) <= 300, 'INVALID_ADDRESS', 'Delivery address required')
     name = str(data.get('name', user.name)).strip()
     demand(1 <= len(name) <= 100, 'INVALID_NAME', 'Name required')
+    email = str(data.get('email', user.email)).strip().lower()
+    demand('@' in email and '.' in email.split('@')[-1] and len(email) <= 320, 'INVALID_EMAIL', 'Valid email required')
+    if email != user.email:
+        demand(db.scalar(select(User.id).where(User.email == email)) is None, 'EMAIL_EXISTS', 'Email already registered', 409)
     p.city, p.lat, p.lng, p.diet, p.budget, p.allergens, p.address = city, lat, lng, diet, budget, allergens, address
     p.version += 1
     user.name = name
+    user.email = email
     invalidate_confirmations(db, uid)
     return public_profile(p)
 
@@ -170,7 +177,7 @@ def eligible(d, p, extra_allergens=None, requested_diet=None):
 def dish_public(d, r, p):
     return {'id': d.id, 'restaurant_id': d.restaurant_id, 'name': d.name, 'veg_type': d.veg_type,
             'jain_friendly': d.jain_friendly, 'spice_level': d.spice_level, 'allergens': d.allergens,
-            'price': d.price, 'prep_minutes': d.prep_minutes, 'rating': d.rating,
+            'price': int(d.price), 'prep_minutes': d.prep_minutes, 'rating': d.rating,
             'eta_minutes': eta(d, r, p), 'simulated': True,
             'restaurant': {'id': r.id, 'name': r.name, 'city': r.city, 'cuisine': r.cuisine, 'rating': r.rating}}
 
@@ -186,12 +193,16 @@ def search(db, uid, q):
     offset = integer(q.get('offset', 0), 0, 10000, 'offset')
     max_price = integer(q['max_price'], 1, 100000, 'max_price') if q.get('max_price') is not None else 100000
     max_eta = integer(q['max_eta'], 1, 1000, 'max_eta') if q.get('max_eta') is not None else 1000
-    min_rating = float(q.get('min_rating', 0))
+    try:
+        min_rating = float(q.get('min_rating', 0))
+    except (TypeError, ValueError):
+        raise Problem('INVALID_RATING', 'Rating must be 0–5')
     demand(0 <= min_rating <= 5, 'INVALID_RATING', 'Rating must be 0–5')
     spice_min = integer(q.get('spice_min', 1), 1, 5, 'spice_min')
     spice_max = integer(q.get('spice_max', 5), 1, 5, 'spice_max')
     c = db.get(Cart, uid)
     budget = min(p.budget, c.active_budget or p.budget, max_price)
+    extra = sorted(set(extra) | set(c.active_allergens or []))
     query = select(Dish, Restaurant).join(Restaurant, Dish.restaurant_id == Restaurant.id).where(Restaurant.city == city, Dish.price <= budget, Restaurant.rating >= min_rating)
     if q.get('cuisine'):
         query = query.where(Restaurant.cuisine.ilike(f"%{q['cuisine']}%"))
@@ -200,7 +211,7 @@ def search(db, uid, q):
         query = query.where(Dish.name.ilike(term) | Restaurant.name.ilike(term))
     matches = []
     for d, r in db.execute(query.order_by(Dish.rating.desc(), Dish.id)).all():
-        if not eligible(d, p, extra, requested_diet) or not spice_min <= d.spice_level <= spice_max:
+        if not eligible(d, p, extra, requested_diet) or (c.active_diet and not eligible(d, p, extra, c.active_diet)) or not spice_min <= d.spice_level <= spice_max:
             continue
         if q.get('jain') is True and not d.jain_friendly or q.get('eggetarian') is True and d.veg_type == 'nonveg':
             continue
@@ -212,12 +223,13 @@ def search(db, uid, q):
 
 def menu(db, uid, rid):
     p = get_profile(db, uid)
+    c = db.get(Cart, uid)
     r = db.get(Restaurant, rid)
     demand(r is not None and r.city == p.city, 'NOT_FOUND', 'Restaurant not found in your city', 404)
     dishes = db.scalars(select(Dish).where(Dish.restaurant_id == rid).order_by(Dish.name, Dish.id)).all()
     return {'restaurant': {'id': r.id, 'name': r.name, 'city': r.city, 'cuisine': r.cuisine,
                            'rating': r.rating, 'is_open': is_open(r), 'open_hours': r.open_hours},
-            'dishes': [dish_public(d, r, p) for d in dishes if eligible(d, p)]}
+            'dishes': [dish_public(d, r, p) for d in dishes if eligible(d, p, c.active_allergens or [], c.active_diet)]}
 
 
 def cart(db, uid, validate=False):
@@ -229,20 +241,21 @@ def cart(db, uid, validate=False):
         item = dish_public(d, r, p)
         item.update(quantity=ci.quantity, restaurant_name=r.name, restaurant_open=is_open(r))
         items.append(item)
-        if not eligible(d, p):
+        if not eligible(d, p, c.active_allergens or [], c.active_diet):
             problems.append('Diet or allergen restriction')
         if r.city != p.city:
             problems.append('Restaurant outside delivery city')
         if not is_open(r):
             problems.append('Restaurant closed')
     total = sum(x['price'] * x['quantity'] for x in items)
-    budget = min(p.budget, c.active_budget or p.budget)
+    budget = int(min(p.budget, c.active_budget or p.budget))
     if total > budget:
         problems.append(f'Budget exceeded: ₹{total} > ₹{budget}' + ('; separate high-value approval also required above ₹2,000' if total > 2000 else ''))
     if validate:
         demand(not problems, 'CART_INVALID', '; '.join(dict.fromkeys(problems)), 409)
     return {'restaurant_id': c.restaurant_id, 'version': c.version, 'items': items, 'total': total,
             'budget': budget, 'budget_remaining': budget - total,
+            'active_allergens': c.active_allergens or [], 'active_diet': c.active_diet,
             'eta_minutes': max((x['eta_minutes'] for x in items), default=0),
             'valid': not problems, 'problems': list(dict.fromkeys(problems)), 'simulated': True}
 
@@ -264,7 +277,7 @@ def mutate_cart(db, uid, data):
     r = db.get(Restaurant, d.restaurant_id)
     if operation != 'remove':
         demand(r.city == p.city and is_open(r), 'RESTAURANT_CLOSED', 'Restaurant closed or outside city', 409)
-        demand(eligible(d, p), 'DIET_OR_ALLERGEN', 'Dish conflicts with diet or allergens', 409)
+        demand(eligible(d, p, c.active_allergens or [], c.active_diet), 'DIET_OR_ALLERGEN', 'Dish conflicts with diet or allergens', 409)
         demand(not c.restaurant_id or c.restaurant_id == r.id or operation == 'replace', 'RESTAURANT_CONFLICT', 'Cart has another restaurant; use replace', 409)
     quantity = 0 if operation == 'remove' else integer(data.get('quantity', 1), 1, 20, 'quantity')
     old = {x.dish_id: x.quantity for x in db.scalars(select(CartItem).where(CartItem.user_id == uid))}
@@ -278,12 +291,17 @@ def mutate_cart(db, uid, data):
     demand(all(1 <= n <= 20 for n in proposed.values()), 'QUANTITY_LIMIT', 'Maximum quantity is 20')
     dishes = {x.id: x for x in db.scalars(select(Dish).where(Dish.id.in_(proposed)))} if proposed else {}
     demand(len(dishes) == len(proposed), 'NOT_FOUND', 'Dish not found', 404)
+    demand(all(eligible(x, p, c.active_allergens or [], c.active_diet) for x in dishes.values()),
+           'DIET_OR_ALLERGEN', 'Cart conflicts with active restrictions', 409)
+    restaurants = {x.restaurant_id: db.get(Restaurant, x.restaurant_id) for x in dishes.values()}
+    demand(all(r is not None and r.city == p.city and is_open(r) for r in restaurants.values()),
+           'RESTAURANT_CLOSED', 'Cart contains a closed or out-of-city restaurant', 409)
     restaurant_ids = {x.restaurant_id for x in dishes.values()}
     demand(len(restaurant_ids) <= 1, 'RESTAURANT_CONFLICT', 'One restaurant per cart', 409)
     budget = c.active_budget or p.budget
     if 'active_budget' in data:
         budget = min(budget, integer(data['active_budget'], 1, p.budget, 'active_budget'))
-    total = sum(dishes[k].price * n for k, n in proposed.items())
+    total = int(sum(dishes[k].price * n for k, n in proposed.items()))
     demand(total <= min(p.budget, budget), 'BUDGET_EXCEEDED', f'Cart ₹{total} exceeds budget ₹{min(p.budget, budget)}' + ('; high-value approval is separate' if total > 2000 else ''), 409)
     db.query(CartItem).filter(CartItem.user_id == uid).delete()
     db.add_all(CartItem(user_id=uid, dish_id=k, quantity=n) for k, n in proposed.items())
@@ -300,7 +318,8 @@ def preview(db, uid):
     state, p = cart(db, uid, True), get_profile(db, uid)
     demand(state['items'], 'EMPTY_CART', 'Add a dish first')
     x = Confirmation(id=str(uuid.uuid4()), user_id=uid, cart_version=c.version,
-                     profile_version=p.version, total=state['total'], expires_at=utcnow() + timedelta(minutes=5))
+                     profile_version=p.version, constraint_version=c.constraint_version,
+                     total=state['total'], expires_at=utcnow() + timedelta(minutes=5))
     db.add(x)
     db.flush()
     return {**state, 'confirmation_id': x.id, 'expires_at': x.expires_at.isoformat(),
@@ -316,7 +335,8 @@ def confirmation(db, uid, cid, lock=False):
            'INVALID_CONFIRMATION', 'Confirmation invalid, expired or used', 409)
     c, p = db.get(Cart, uid), get_profile(db, uid)
     state = cart(db, uid, True)
-    demand(state['items'] and x.cart_version == c.version and x.profile_version == p.version and x.total == state['total'],
+    demand(state['items'] and x.cart_version == c.version and x.profile_version == p.version and
+           x.constraint_version == c.constraint_version and x.total == state['total'],
            'STALE_CONFIRMATION', 'Cart, profile or total changed', 409)
     return x, state
 
@@ -350,7 +370,7 @@ def place(db, uid, cid, require_genie=False):
         db.add(OrderItem(order_id=oid, dish_id=item['id'], name=item['name'], price=item['price'], quantity=item['quantity']))
     x.consumed_at = utcnow()
     db.query(CartItem).filter(CartItem.user_id == uid).delete()
-    c.restaurant_id, c.active_budget = None, None
+    c.restaurant_id, c.active_budget, c.active_allergens, c.active_diet = None, None, [], None
     c.version += 1
     db.flush()
     return get_order(db, uid, oid)
@@ -373,10 +393,10 @@ def get_order(db, uid, oid):
     else:
         status = 'DELIVERED'
     items = db.scalars(select(OrderItem).where(OrderItem.order_id == oid)).all()
-    return {'id': x.id, 'restaurant_id': x.restaurant_id, 'total': x.total,
+    return {'id': x.id, 'restaurant_id': x.restaurant_id, 'total': int(x.total),
             'eta_minutes': x.eta_minutes, 'placed_at': x.placed_at.isoformat(),
             'status': status, 'remaining_minutes': max(0, math.ceil(x.eta_minutes - elapsed)) if status != 'CANCELLED' else 0,
-            'simulated': True, 'items': [{'dish_id': i.dish_id, 'name': i.name, 'price': i.price, 'quantity': i.quantity} for i in items]}
+            'simulated': True, 'items': [{'dish_id': i.dish_id, 'name': i.name, 'price': int(i.price), 'quantity': i.quantity} for i in items]}
 
 
 def orders(db, uid):

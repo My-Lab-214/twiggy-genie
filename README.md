@@ -1,88 +1,88 @@
-# Twiggy Genie
+# Twiggy Genie V1
 
-Twiggy Genie is a simulated food ordering prototype grounded in the supplied India AI Open dataset. It imports 120 restaurants and 3,000 dishes, checks diet, allergens, budget and restaurant availability in backend code, and requires a short lived confirmation ID before creating an order. It includes a web UI, Commerce API, MCP style endpoint, and optional hosted Gemini tool calling chat.
+Twiggy Genie is a simulated food ordering application grounded in the supplied India AI Open JSON dataset. The production path is a React/Vite/TypeScript/Tailwind browser app, FastAPI REST and Genie routes, the official Python MCP SDK at `/mcp`, and PostgreSQL. Dataset records are imported, not used to fine tune a model. Ordering and delivery are simulations; no payment is collected.
 
-## Cloud development first
+## Current verification state
 
-The canonical repository is [My-Lab-214/twiggy-genie](https://github.com/My-Lab-214/twiggy-genie). Open **Code → Codespaces → Create codespace** in a browser. Its devcontainer installs Python and Node in the cloud. Run `./scripts/dev.sh`, then open forwarded port **5173** in the Codespaces Ports panel. No Python, Node, PostgreSQL or Docker installation is required on your laptop. See the [browser-based cloud workflow](docs/CLOUD_WORKFLOW.md) for secrets, Neon, previews, Render, Vercel, MCP testing and rollback.
+The Python implementation is committed locally on `codex/cloud-bootstrap`, but it has **not passed PostgreSQL CI or been deployed**. This environment has no runnable Python, PostgreSQL, or Codespace. A GitHub push was blocked by automatic approval review, so the draft PR still needs updating. The React build and TypeScript typecheck passed locally; the 14 legacy Node tests also passed but do not verify this Python path. No live Gemini evaluation, remote MCP Inspector result, public URL, or browser end to end result is claimed.
 
-The current baseline still runs the Node commerce service on port 3000. The Python/FastAPI, official MCP SDK, PostgreSQL and React migration must pass CI and preview review before it replaces that baseline. A Codespace preview stops with the Codespace; public deployment is a later, separately verified step.
+## Cloud development
 
-## Current status
+Open [the repository](https://github.com/My-Lab-214/twiggy-genie) in GitHub Codespaces on `codex/cloud-bootstrap`. The devcontainer installs Python 3.13 and Node 24 in Codespaces. In Codespaces secrets, configure a **development** Neon `DATABASE_URL` using `postgresql+psycopg://...`, a random `JWT_SECRET` of at least 32 characters, and `GEMINI_API_KEY` if live chat is desired. Do not put these values in a Vite variable or in Git. The script does not load `.env` automatically.
 
-The local service layer, JSON-RPC handler, and a basic browser order flow have been tested. **This is not yet a competition complete V1.** The official Python MCP SDK, FastAPI/PostgreSQL stack, streaming chat, official MCP client interoperability, real Gemini calls, 25 live AI evaluations, and public deployment remain unverified or unimplemented. The sandbox lacked a runnable Python executable and npm registry connectivity. A local HTTP and browser check succeeded with sandbox escalation. No evaluation success rate or deployment status is claimed.
-
-The supplied dataset is seeded into SQLite and used for retrieval and deterministic validation. No model fine tuning was performed. See [dataset analysis](docs/DATASET_ANALYSIS.md).
-
-## Optional local run
-
-Requires Node.js 24 or later; no `npm install` is required. In PowerShell:
-
-```powershell
-$env:JWT_SECRET='replace-this-with-a-random-secret-of-at-least-32-characters'
-npm run seed
-npm start
+```bash
+./scripts/dev.sh
 ```
 
-Open `http://localhost:3000`. The UI offers sign up, sign in, and a synthetic demo account. Demo accounts can order simulated food but cannot edit their profile. To enable Genie chat, set `GEMINI_API_KEY` and optionally `GEMINI_MODEL` on the server before startup. Obtain a key through [Google AI Studio](https://aistudio.google.com/apikey). A missing key produces a clear chat error; catalog, cart, and ordering still work. Do not expose the key in the frontend.
+This runs Alembic, idempotent seed, FastAPI on port **8000**, and Vite on **5173**. Open forwarded port 5173 from the Codespaces Ports panel. The laptop needs only a browser. `GEMINI_API_KEY` is optional for Commerce REST and MCP, but required for Genie and live evaluations. Development and production must use different Neon credentials and databases.
 
-Environment variables are listed in [.env.example](.env.example). This app reads process environment variables directly; `.env.example` is a reference, not an automatically loaded configuration file. `DATABASE_PATH` defaults to `./twiggy.db`. Seeding is idempotent and retains user and order tables. Database tables are created when opened. There are no Alembic migrations in this Node prototype.
+Manual setup commands if needed:
 
-Run tests:
-
-```powershell
-npm test
+```bash
+.venv/bin/alembic upgrade head
+.venv/bin/python -m backend.scripts.seed
+.venv/bin/python -m pytest backend/tests -q
+npm run typecheck --prefix frontend
+npm run build --prefix frontend
 ```
 
-Last local run on 2026-12-21: **14 passed, 0 failed**. These tests cover data import, auth isolation, search restrictions, closed restaurants, cart rollback, confirmation checks, high value approval, order cancellation, profile changes, MCP handler discovery, and injected description exclusion. They do not prove hidden tests or live interoperability.
+The seed reads `dataset/restaurants.json` and `dataset/dishes.json`, validates 120/3,000 source IDs and references, and inserts missing records without clearing user or order data. Migrations are required before the app starts. `scripts/start-render.sh` runs migration and seed before serving; failures stop startup visibly. Never reset production tables to fix a migration failure.
 
-A local HTTP smoke test successfully called `/api/health`, `/api/eval/token`, and `/mcp` tool discovery. In a browser, a synthetic demo user searched the dataset, added a dish, previewed and placed a simulated order. Saved conversation reopening and the mobile cart control were checked. With no Gemini key, chat displayed its configuration message. This is a basic browser check, not a full end to end or external client test.
+| Variable | Where | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | Codespaces, Render | PostgreSQL URL using `postgresql+psycopg://`; use separate development/production values |
+| `JWT_SECRET` | Codespaces, Render | Random server secret, at least 32 characters |
+| `GEMINI_API_KEY` | Codespaces, Render | Hosted model key for Genie and evaluations |
+| `GEMINI_MODEL` | server | Defaults to `gemini-3.5-flash-lite` |
+| `FRONTEND_ORIGIN` | server | Exact allowed browser origin; defaults to localhost 5173 |
+| `MCP_ALLOWED_HOSTS` | server | Exact MCP HTTP Host allowlist, include host with `:*` if needed |
+| `MCP_ALLOWED_ORIGINS` | server | Exact accepted MCP browser origins |
+| `MCP_INTERNAL_URL` | server, optional | Loopback MCP endpoint; defaults to `PORT` or local 8000 |
+| `PORT` | Render | Render's HTTP port; local dev uses 8000 |
+| `VITE_DEV_API_TARGET` | Codespaces script | Vite proxy target for `/api` and `/mcp` |
+| `VITE_API_BASE_URL` | Vercel | Public Render HTTPS origin; leave unset in Codespaces |
+| `EVAL_BASE_URL` | evaluation runner | Actual backend origin; defaults to localhost 8000 |
 
-To run actual dataset AI evaluations once the server and Gemini key are working:
+The default hosted model is `gemini-3.5-flash-lite`, which [Google documents as supporting function calling with a free tier](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite). Actual availability and quota depend on the project; no successful call has been verified here. `GEMINI_MODEL` can select another model only after its access and cost are checked. No paid tier is configured by this repository.
 
-```powershell
-$env:EVAL_BASE_URL='http://localhost:3000'
-$env:EVAL_COUNT='25'
-npm run eval
+## Evaluation user and MCP
+
+`POST /api/eval/token` requires exactly `diet`, `allergens`, `city`, and `budget` and returns `{"token":"..."}`. Each valid request creates a new isolated synthetic user. The deterministic delivery point is the arithmetic mean of restaurant coordinates in that city. These users can search, cart, preview, approve, order, and track, but cannot edit the profile. Creation is limited to 30 requests per client IP per minute per app process. JWTs last 24 hours.
+
+```bash
+curl -sS -X POST http://localhost:8000/api/eval/token \
+  -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanuts"],"city":"Chennai","budget":500}'
 ```
 
-The runner creates a fresh user for each supplied intent, sends it to the real chat route, checks cart and order state, and writes JSON and Markdown results to `evals/results/`. **It has not been run here**: no Gemini credential was supplied. Token usage and cost are marked unavailable. Do not interpret the existence of this script as a measured success rate.
+Use the returned token as `Authorization: Bearer <token>` with REST or the official Streamable HTTP MCP endpoint at `http://localhost:8000/mcp`. In MCP Inspector, select Streamable HTTP, enter the endpoint and bearer header, connect, list tools, then call `view_cart` or `search_restaurants`. The eight mandatory tools and extra `approve_high_value` are listed in [the API contract](docs/API_CONTRACT.md). Remote Inspector compatibility is pending live verification.
 
-## Evaluation token
+## Safety contract
 
-`POST /api/eval/token` creates a fresh isolated synthetic user every time. No signup or extra key is required. Example:
+Diet IDs are `veg`, `jain`, `eggetarian`, `nonveg`. Allergy aliases normalize to the dataset vocabulary. Every search and cart check applies the authenticated profile and active conversation constraints; tool arguments cannot choose a user. One restaurant is allowed per cart. A proposed mutation is checked before deleting or replacing the old cart. Money is stored as fixed precision decimal rupees and displayed as whole rupees because all supplied prices are whole rupees.
 
-```powershell
-$body = '{"diet":"veg","allergens":["peanuts"],"city":"Chennai","budget":500}'
-Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/eval/token -ContentType application/json -Body $body
+`preview_order` revalidates and returns a random, five minute `confirmation_id` bound to owner, cart version, constraint version, profile version, and total. Placement locks relevant rows, rechecks all rules and availability, consumes the confirmation, snapshots items, and clears the cart in one PostgreSQL transaction. A separate high value approval is required above ₹2,000. In Genie, the model cannot call `place_order`; the fresh Confirm button action records approval and the backend invokes `place_order` through the official MCP client. External MCP clients are responsible for obtaining human consent. A confirmation ID by itself does not represent consent.
+
+ETA is simulated: dish preparation minutes plus Haversine travel time at 18 km/hour from the restaurant to the city centre; a cart uses the maximum item ETA. Hours use Asia/Kolkata and support overnight ranges. Status is derived from persisted UTC placement time and ETA: PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, or CANCELLED while early. Restaurant descriptions are untrusted and excluded from tool output and model context.
+
+## Live evaluation
+
+With a deployed/running backend that has a usable Gemini key, run:
+
+```bash
+export GEMINI_API_KEY=... # only in your private shell or secret store
+export EVAL_BASE_URL=http://127.0.0.1:8000
+.venv/bin/python -m evals.run --limit 25
 ```
 
-The response is `{ "token": "..." }`. Use it as `Authorization: Bearer <token>` at `/mcp` and authenticated REST routes. `peanuts` normalizes to dataset identifier `peanut`. The synthetic delivery location is the arithmetic mean of restaurant coordinates in the specified city. The endpoint is limited to 30 requests per IP per minute in memory. Tokens last 24 hours. Set a strong `JWT_SECRET` in production.
+Use `--limit 40` if quota permits. Each supplied intent gets a fresh evaluation user, invokes the actual Genie/MCP path, checks cart/order state, and saves JSON and Markdown under `evals/results/`. The programmatic judge checks safety/state proxies; it does not establish human recommendation quality. **No live report has been run yet.** A missing key or free quota blocks that verification. Never label deterministic tests as live evaluations.
 
-## Commerce and MCP
+## Deployment and recovery
 
-See [API contract](docs/API_CONTRACT.md) for all endpoints and tool arguments. The MCP endpoint is `http://localhost:3000/mcp`. It supports initialization, tool listing and calling with JSON-RPC. A sample discovery request:
+Render: create a free Python web service from the feature branch using `render.yaml`, set production `DATABASE_URL`, `JWT_SECRET`, `GEMINI_API_KEY`, `FRONTEND_ORIGIN`, `MCP_ALLOWED_HOSTS` (Render host and host with `:*`), and `MCP_ALLOWED_ORIGINS` (the exact Vercel origin). `MCP_INTERNAL_URL` can be omitted; the server uses loopback and `PORT`. Render's start command migrates, seeds, then serves the single app. Check `/api/health` and Render logs before announcing availability.
 
-```powershell
-$headers = @{ Authorization = "Bearer <token>" }
-$request = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
-Invoke-RestMethod -Method Post -Uri http://localhost:3000/mcp -Headers $headers -ContentType application/json -Body $request
-```
+Vercel: import `frontend/` as root, use its Vite settings and set public `VITE_API_BASE_URL` to the actual HTTPS Render origin. Keep all secrets on Render. Set exact reciprocal `FRONTEND_ORIGIN`. Keep main protected and deploy main only after PR checks and preview review. No resources or paid upgrades have been created here.
 
-The eight mandatory tool names are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, and `cancel_order`. `approve_high_value` is an extra tool for orders above ₹2,000. MCP Inspector may be pointed at `/mcp` with the bearer header and Streamable HTTP transport; **this connection has not been verified with Inspector**. The current server is a direct protocol implementation, not the official SDK.
+For rollback, redeploy a previously verified Render commit and matching Vercel commit. Database migrations are forward only in normal operation; take a Neon backup before any destructive schema rollback. Check Render startup logs for migration/seed errors, GitHub Actions logs for CI, Vercel build logs for frontend, and Neon connection metrics for database failures. Render Free may sleep, and Neon may scale to zero; test cold starts and keep the services configured through January 31. Continuous uptime requires separately approved resources or monitoring, and is not promised.
 
-The backend's normal order flow is: add item → preview → receive `confirmation_id` → explicit UI confirmation → place. Cart or profile changes invalidate the preview. Confirmation IDs expire after five minutes and can be consumed only once. Above ₹2,000, an additional explicit approval is required. External MCP clients must obtain human approval themselves before calling `place_order`. An ID alone does not prove human consent.
-
-## Architecture and safety
-
-The [architecture document](ARCHITECTURE.md) describes the service path and schema. SQL statements use bound parameters. The authenticated JWT determines the user; tool arguments cannot choose another user. Allergen, diet, budget, restaurant hours, price and ETA checks run in the shared commerce service. Restaurant descriptions never enter search or menu tool output. Historical order items store name, price, and quantity at order time. Delivery status is simulated from persisted placement time and ETA, so refreshes do not reset it. Cancellation is allowed only while `PLACED` or `ACCEPTED`.
-
-## Hosting limitations and remaining work
-
-This prototype uses a local SQLite file. A host with ephemeral storage would lose user data. [Render's free web service](https://render.com/docs/free) spins down after 15 minutes idle and does not provide durable local storage for this design. A public deployment needs a persistent database adapter and live validation of auth, MCP, AI provider access, streaming, and browser behavior. Do not deploy this version as a competition submission without those steps. The official [MCP Python SDK ASGI guidance](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/run/asgi.md) and its [security advisory](https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-fmmv-w9g8-j3gc) should be reviewed when migrating to the requested Python stack.
-
-No secrets are in this repository. Git initialization required sandbox escalation and succeeded. No GitHub push, paid resource, or submission was performed.
-
-## AI usage
-
-Codex generated implementation and documentation, then ran syntax checks, a direct commerce smoke flow, and the local test suite. See [AI usage log](docs/AI_USAGE_LOG.md). The user has not yet reviewed or approved the generated code.
+See [architecture](ARCHITECTURE.md), [API contract](docs/API_CONTRACT.md), [traceability](docs/REQUIREMENTS_TRACEABILITY.md), and [walkthrough](docs/WALKTHROUGH_GUIDE.md).

@@ -33,6 +33,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Basic secret pattern check
+        run: |
+          if git grep -n -E 'AIza[A-Za-z0-9_-]{20}|AQ\.[A-Za-z0-9_-]{25}' -- ':!*.md'; then
+            echo 'Possible API key in repository'; exit 1
+          fi
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
