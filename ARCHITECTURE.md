@@ -2,43 +2,40 @@
 
 ```mermaid
 flowchart LR
-  U[Web UI] --> A[HTTP server]
-  A --> C[Commerce service]
-  A --> G[Gemini agent]
-  G --> M[MCP HTTP endpoint]
-  E[External MCP client] --> M
-  M --> C
-  C --> DB[(SQLite)]
-  S[Dataset JSON] --> Seed[Idempotent seed]
+  Browser[React browser] -->|JWT REST and SSE| API[FastAPI]
+  API --> Commerce[Commerce service]
+  API --> Agent[Bounded Gemini agent]
+  Agent -->|official MCP client| MCP[Official MCP server /mcp]
+  External[External MCP client] --> MCP
+  MCP --> Commerce
+  Commerce --> DB[(PostgreSQL / Neon)]
+  JSON[Supplied JSON] --> Seed[Idempotent seed]
   Seed --> DB
 ```
 
-The Node HTTP server serves the frontend and REST routes. `backend/mcp.js` handles JSON-RPC MCP requests and calls the same `backend/commerce.js` functions as REST. `backend/agent.js` sends tool calls through `/mcp` over HTTP. The agent cannot invoke `place_order` or `approve_high_value`; the UI requires a separate review action. The agent uses Gemini's function calling API when a server-side API key is configured. It has not been exercised with a real key in this environment.
+FastAPI, Genie, and MCP share one Render process and one origin. `backend/app/main.py` defines REST, SSE, CORS and ASGI lifespan. `backend/app/mcp_server.py` mounts the official SDK Streamable HTTP app at `/mcp`, protects all MCP HTTP requests with bearer authentication, and checks identity again per tool invocation. It uses stateless HTTP to prevent a session from carrying another user's context. The top-level lifespan runs the SDK session manager. Production Host and Origin allowlists come from environment variables.
 
 ```mermaid
 erDiagram
-  USERS ||--|| PROFILES : has
-  USERS ||--|| CARTS : has
-  CARTS ||--o{ CART_ITEMS : contains
+  USERS ||--|| PROFILES : owns
+  USERS ||--|| CARTS : owns
   RESTAURANTS ||--o{ DISHES : offers
-  DISHES ||--o{ CART_ITEMS : selected
+  CARTS ||--o{ CART_ITEMS : has
+  DISHES ||--o{ CART_ITEMS : references
   USERS ||--o{ CONFIRMATIONS : owns
   USERS ||--o{ ORDERS : places
   ORDERS ||--o{ ORDER_ITEMS : snapshots
-  USERS ||--o{ CONVERSATIONS : has
-  CONVERSATIONS ||--o{ MESSAGES : contains
+  USERS ||--o{ CONVERSATIONS : owns
+  CONVERSATIONS ||--|| CONVERSATION_CONSTRAINTS : stores
+  CONVERSATIONS ||--o{ MESSAGES : records
 ```
 
-`backend/db.js` creates tables with foreign keys and uniqueness checks. `scripts/seed.js` upserts source restaurants and dishes by original ID. Local SQLite is used because the requested Python and package dependencies were unavailable in the sandbox. This is a technical deviation and lacks PostgreSQL migrations and a durable cloud data layer.
+`backend/app/db.py` defines the schema; Alembic creates it. All user state has a user foreign key or belongs to a user-owned parent. Dataset IDs remain stable. Price, budget and total columns use `NUMERIC(10,2)`. Quantities have a 1–20 database check. Order items snapshot dish ID, name, quantity and price. Indexes support city, restaurant, user orders, user conversations and messages. The source dataset descriptions are stored for fidelity but never included in MCP or search results.
 
-Authentication uses an HMAC signed JWT for 24 hours. Passwords use Node's memory hard `scrypt` with random salts; the requested Argon2 library was unavailable. The JWT subject is the only source for user ownership. Evaluation users are synthetic, freshly created, rate limited, and profile locked. Profiles, carts, confirmations, orders, and conversations are keyed by user ID.
+`backend/app/commerce.py` centralizes eligibility, hours, Haversine ETA, cart mutation, preview, approval, placement, tracking and cancellation. A cart contains one restaurant. Updates construct and validate the full proposed item map, then write it in a transaction. Cart/constraint/profile versions bind confirmations. Cart and confirmation rows are locked at placement; order confirmation IDs are unique. PostgreSQL transactions prevent partial writes and duplicate placement.
 
-Search applies the user's city, diet, allergens, and budget first. Request filters can tighten the result. `veg` allows only veg dishes; `jain` also requires `jain_friendly`; `eggetarian` allows veg and egg; `nonveg` allows all. Allergy input is normalized to the dataset vocabulary. The cart service rechecks constraints, restaurant hours in Asia/Kolkata, and authoritative prices after each mutation. It rejects over budget changes within a SQLite transaction, leaving the previous cart intact. A cart holds one restaurant. ETA is prep time plus travel distance at 18 km/hour from the dataset restaurant coordinates to the simulated city centre.
+`backend/app/agent.py` sends tool declarations from official MCP `list_tools` to Gemini and manually dispatches only an allowlist. It excludes `place_order` and `approve_high_value`. A maximum of six provider rounds and four tool calls per round bounds work. Gemini SSE text and sanitized tool progress are forwarded over `/api/chat/stream`; no model reasoning or credentials are sent. Conversations and structured restrictions persist in PostgreSQL. Previous eligible ordered dishes are optional preference hints and never override current restrictions. Provider failures leave Commerce REST and MCP available.
 
-Preview creates a random UUID, records exact cart version, profile version, total, owner and expiry. `place_order` starts an immediate transaction, revalidates all constraints, consumes the ID, snapshots order items and clears the cart. A uniqueness constraint on `orders.confirmation_id` also prevents duplicate orders. Above ₹2,000 a separate approval flag is bound to that exact confirmation. The web client provides the explicit human action. External MCP clients must do that themselves; a confirmation token alone cannot prove consent.
+`frontend/src/main.tsx` provides sign-in, sign-up, profile, chat, search, live cart, explicit review/approval, orders and MCP guide. The review button requests a preview. A new Confirm click calls `/api/genie/confirm`, which records approval in backend state and invokes the MCP place tool through the SDK client. For an order over ₹2,000, a separate high value approval must happen first. Orders and ETA are clearly simulated.
 
-Order status derives from UTC placement time and saved ETA: `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`; `CANCELLED` is terminal. These statuses are simulated. Cancellation is permitted in the first two stages. No background timer is required, so state survives restarts.
-
-Injected restaurant descriptions are kept in the database for fidelity but excluded from search/menu outputs and agent context. Tool input is checked against an allowlist. SQL uses bound parameters. Error responses omit internal exception details. CORS is same origin by default and can be set to a single `FRONTEND_ORIGIN`.
-
-Current limits: direct MCP protocol code lacks official SDK and real-client verification; schema validation and output typing are incomplete; no SSE streaming, live tracking push or preference memory; no reliable natural-language state extraction without a configured model; no production PostgreSQL; no deployed security or load testing. The database file needs a durable volume. See [README](README.md) for setup and status.
+Known unverified areas: no PostgreSQL/official MCP client CI result yet, no Gemini live call, no remote Inspector result, no public deployment, and no incognito browser verification. The per-process evaluation creation rate limit does not coordinate across multiple workers. See traceability for each requirement.

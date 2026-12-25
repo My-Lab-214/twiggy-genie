@@ -1,99 +1,94 @@
-# Technical walkthrough guide
+# Twiggy Genie walkthrough in plain English
 
-This guide describes the code that exists today. It does not imply that hosted Gemini, an external MCP client or public deployment was verified.
+This guide explains the implemented Python path. Source code exists, but PostgreSQL CI, a real model call, remote MCP Inspector and public deployment are pending.
 
-## Short explanation
+## What happens when someone orders
 
-Twiggy Genie reads the official food dataset into SQLite. The browser and the MCP endpoint call one commerce service. That service validates profile diet, allergens, budget, restaurant hours, cart state, and final confirmation. A configured Gemini model can choose tools, but the agent cannot place an order. The person must review and click confirm in the web UI. Delivery is simulated.
+1. `backend/scripts/seed.py` imports the supplied 120 restaurants and 3,000 dishes into PostgreSQL. IDs such as R001 and D0001 stay the same. Descriptions may contain hostile instructions, so they stay in the database but do not go to Genie.
+2. A person signs in. `backend/app/commerce.py` checks the Argon2 password hash and signs a 24 hour JWT. The token's `sub` identifies the user. The client never chooses which user's cart to change.
+3. `backend/app/main.py` receives REST requests and delegates business rules to `commerce.py`. An external assistant can use `/mcp`; `mcp_server.py` exposes the same commerce functions through the official MCP SDK.
+4. Genie calls Gemini with the current profile, a small recent chat window, optional eligible prior favourites, and MCP tool schemas. Gemini proposes function names and arguments. `agent.py` checks each name against an allowlist and calls it through the official MCP client. The provider never executes a Python callable directly.
+5. `commerce.py` filters search results and validates every proposed cart against diet, allergies, city, restaurant hours and total budget. It computes a simulated ETA. The cart contains dishes from one restaurant.
+6. Preview creates a random five minute confirmation bound to the exact owner, cart, profile, constraints and total. A cart or profile change makes it stale.
+7. The person reviews the preview and clicks Confirm. Above ₹2,000, they first click a separate high value approval button. `main.py:genie_confirm` persists fresh Genie approval and calls the MCP `place_order` tool. The LLM cannot choose that tool during its ordinary loop.
+8. PostgreSQL locks rows and makes placement atomic. It consumes the confirmation, snapshots order items and clears the cart. The status timeline is simulated from saved UTC time and ETA, so a restart does not reset it.
 
-## Concepts
+## Terms
 
-- **LLM:** a hosted language model that interprets a user's food request.
-- **AI agent:** a loop that asks the model for an action, calls an allowed tool, and gives the result back to the model.
-- **Tool calling:** structured function name and arguments returned by the model.
-- **MCP:** a common protocol for clients to discover and invoke tools.
-- **REST versus MCP:** REST exposes application routes; MCP exposes discoverable tools through JSON-RPC messages.
-- **Streamable HTTP:** MCP's HTTP transport. This prototype handles basic JSON-RPC requests at `/mcp` directly, but official client compatibility is not verified.
-- **Bearer authentication:** the token in `Authorization: Bearer ...` identifies the caller.
-- **JWT:** a signed token with a subject (user ID) and expiration.
-- **Conversation state:** prior messages in SQLite, sent in a bounded window to Gemini. Structured constraint memory is incomplete.
-- **Deterministic guardrails:** backend rules that run regardless of LLM output.
-- **Prompt injection:** untrusted restaurant text trying to give the assistant instructions. Descriptions are excluded from tool results.
-- **Confirmation ID:** short lived, random, single use ID bound to a cart version, profile version, total and user.
-- **AI evaluation:** a script sends dataset intents to the actual agent and checks resulting state. The script exists but has not run with a provider.
-- **SSE:** server sent events for streaming updates. It is not implemented in this prototype.
-- **Database transaction:** a group of writes that commit together or roll back together. Cart changes and order placement use immediate transactions.
+| Term | Meaning here |
+| --- | --- |
+| LLM | Gemini, a hosted language model that interprets food requests; no model was fine tuned on the dataset |
+| Agent | A bounded loop that asks the LLM what tool to call, invokes allowed tools, and returns results |
+| Tool | A typed operation such as `search_restaurants` or `view_cart` |
+| MCP | Model Context Protocol, which lets compatible clients discover and invoke those tools |
+| Streamable HTTP | MCP's HTTP transport at exactly `/mcp`; supports initialization, discovery and tool invocation |
+| REST | Conventional HTTP routes such as `/api/cart` used by the browser and external code |
+| JWT | Signed bearer token containing a user ID and expiry; verification determines identity |
+| Guardrail | Server code that rejects unsafe choices regardless of LLM wording |
+| Confirmation | Random, expiring, single use ID bound to the current validated cart and versions |
+| Transaction | One group of database changes that all commit or all roll back |
+| SSE | Server sent events that stream Gemini text and tool states to the browser over a bearer compatible fetch |
+| Evaluation | Fresh synthetic users ask supplied intents; a runner judges actual cart, order and tool state |
 
-## Code path
+## Important modules
 
-| File | Purpose | Key inputs and outputs | Failure and security concerns |
-| --- | --- | --- | --- |
-| `scripts/seed.js` | Upsert official JSON records | JSON files → restaurant and dish rows | Original IDs preserved; never execute description text |
-| `backend/db.js` | Create relational tables | database file path → SQLite connection | Local file needs durable storage in deployment |
-| `backend/security.js` | Hash passwords and verify JWT | password/token → hash/user ID | Secret must be long and server side; scrypt differs from requested Argon2 |
-| `backend/commerce.js` | Apply commerce rules | authenticated user ID and arguments → search/cart/order | Recheck on every mutation and final placement; use bound SQL |
-| `backend/mcp.js` | Map MCP tools to commerce | JSON-RPC message → tool result | User derived from bearer token; external client test pending |
-| `backend/agent.js` | Gemini tool loop | user message → response and trace | Blocks order placement tools; provider failure preserves cart |
-| `backend/server.js` | HTTP routes and static UI | HTTP request → JSON or files | Authenticate non-public routes; limit body size |
-| `frontend/app.js` | Browser navigation and review | API responses → rendered controls | UI approval is separate from chat instruction |
-| `evals/run.js` | Evaluate supplied intents | 25–40 intents → result files | Not run without configured provider and network |
-| `tests/commerce.test.js` | Local service checks | dataset and in-memory DB → assertions | Local pass does not prove live protocol compatibility |
+| File | Job | Main risk it controls |
+| --- | --- | --- |
+| `backend/app/db.py` | SQLAlchemy tables and session | Persistent relationships and fixed precision money |
+| `backend/migrations/versions/0001_initial.py` | Initial Alembic schema | Repeatable deployment, no startup wipe |
+| `backend/scripts/seed.py` | Validated idempotent dataset import | Original IDs and no invented dishes |
+| `backend/app/commerce.py` | Commerce rules and transactions | Diet, allergy, budget, hours, consent tokens, duplicate orders |
+| `backend/app/mcp_server.py` | Official SDK tools and HTTP authentication | Same rules for external assistants and Genie |
+| `backend/app/agent.py` | Gemini streaming and manual tool dispatch | Prevents autonomous placement and bounds calls |
+| `backend/app/main.py` | REST, SSE, auth dependency, CORS, MCP mount | Route ownership and error shape |
+| `frontend/src/main.tsx` | Browser forms, chat, cart and approval | Fresh explicit human action |
+| `evals/run.py` | Live supplied-intent run | Measures actual state, records failures honestly |
+| `backend/tests/` | PostgreSQL and SDK tests | Regression checks once CI can run |
 
-## Walkthrough order
+## Interview questions and code-grounded answers
 
-1. Open `docs/DATASET_ANALYSIS.md` and explain actual source fields and injected descriptions.
-2. Show `scripts/seed.js` and the schema in `backend/db.js`.
-3. Explain JWT identity in `backend/security.js`.
-4. Trace search → add → preview → approve → place in `backend/commerce.js`.
-5. Show that REST and MCP both call that commerce module.
-6. Show the agent's MCP HTTP call and its blocked `place_order` action.
-7. Show the UI review button and simulated order timeline.
-8. Run `npm test` and state exactly what was and was not verified.
-
-## Interview questions and concise answers
-
-1. **What is the product?** A simulated food ordering assistant grounded in the supplied dataset.
-2. **How many records are imported?** 120 restaurants and 3,000 dishes.
-3. **Why preserve IDs?** Evaluation examples refer to IDs such as R001 and D0001.
-4. **What does “train on the dataset” mean here?** The app seeds and retrieves its data; no model fine tuning was done.
-5. **Why one commerce service?** REST and MCP need the same validation rules.
-6. **Where is diet enforced?** In `eligible` and rechecked during cart validation.
-7. **How is Jain food checked?** It must be veg and explicitly `jain_friendly`.
-8. **What can eggetarian users order?** Veg and egg dishes, not nonveg.
-9. **How are allergens normalized?** API aliases such as `peanuts` map to `peanut`.
-10. **What happens with a conflicting allergen?** The dish is excluded from search and rejected from cart.
-11. **How is budget checked?** Against the whole cart after mutation.
-12. **What happens if an edit exceeds budget?** The transaction rolls back.
-13. **Can the LLM choose a user ID?** No. The JWT subject determines identity.
-14. **How are passwords stored?** Salted scrypt hashes in this prototype.
-15. **Why not Argon2?** Its dependency could not be installed here; this is an unmet preferred stack requirement.
-16. **What is a JWT?** A signed token with user ID and expiration.
-17. **What is MCP?** A protocol for discovering and calling tools.
-18. **How does Genie use MCP?** It sends JSON-RPC tool calls over HTTP to `/mcp`.
-19. **Is the official MCP SDK used?** No; this direct implementation needs migration and client verification.
-20. **Why use confirmation IDs in code?** Prompts alone cannot enforce ownership, expiry, cart version or single use.
-21. **Does a confirmation ID prove human consent?** No; the UI or external client must get approval.
-22. **Can Genie place an order itself?** No; the agent blocks `place_order` and the UI has a separate button.
-23. **What changes invalidate a preview?** Cart changes, profile changes, or expiration.
-24. **How are duplicate orders prevented?** The confirmation is consumed in a transaction and uniquely linked to one order.
-25. **What about orders above ₹2,000?** They need a second approval tied to the same confirmation.
-26. **How are operating hours interpreted?** In Asia/Kolkata, including overnight ranges.
-27. **How is ETA calculated?** Preparation time plus Haversine travel time at 18 km/hour.
-28. **Is ETA real time?** No; it is a deterministic simulation.
-29. **Where is the delivery location?** A dataset city centre derived from restaurant coordinates.
-30. **How are old order prices preserved?** Order items snapshot name, price and quantity.
-31. **How does tracking survive restarts?** Status derives from persisted placement time and ETA.
-32. **When can an order be cancelled?** While PLACED or ACCEPTED.
-33. **How are prompt injections handled?** Restaurant descriptions are excluded from tool and model output.
-34. **What if Gemini is unavailable?** Chat reports the failure; cart and API remain usable.
-35. **How many tool calls can a chat turn make?** The loop is bounded to six model rounds.
-36. **How are tool calls shown?** A trace records name, status, summary and latency.
-37. **Is that trace streamed?** No; it is returned after the turn. SSE remains open work.
-38. **What was a development blocker?** Python was not executable and npm registry DNS failed in this sandbox.
-39. **What development bug was fixed?** Cart validation was expanded to reject old-city items after a profile city change.
-40. **Was an evaluation failure fixed?** No actual AI evaluation has run, so none can be claimed.
-41. **How was AI used?** Codex generated code and docs; local tests verified specific paths.
-42. **Did the user review the code?** Not yet.
-43. **Why SQLite?** It is built into Node 24 and runnable without package downloads here.
-44. **Why is SQLite a deployment limit?** Ephemeral hosting can lose the database file.
-45. **What is next?** Migrate to the requested Python stack, verify MCP with a real client, run Gemini evaluations, then deploy with durable storage.
+1. **What is Twiggy Genie?** A simulated dataset-grounded food search and ordering app (`README.md`).
+2. **How many source records?** `seed.py` requires 120 restaurants and 3,000 dishes.
+3. **Why preserve R001 and D0001?** Source IDs are stable evaluation inputs and database keys (`db.py`).
+4. **Was a model trained on the dataset?** No. JSON is seeded and queried (`seed.py`, `commerce.py`).
+5. **Why a shared commerce module?** REST, MCP and Genie must enforce identical rules (`commerce.py`).
+6. **Where is the database schema?** SQLAlchemy models in `db.py`; Alembic revision 0001 creates them.
+7. **Why PostgreSQL?** It provides durable data, row locks and transactions for order placement.
+8. **Why fixed precision money?** `NUMERIC(10,2)` avoids floating point totals in stored prices and orders.
+9. **How is the dataset seeded safely?** Validation runs first; conflict inserts leave existing rows untouched (`seed.py`).
+10. **Why are restaurant descriptions excluded?** Three contain prompt injections; `dish_public` and `menu` omit them.
+11. **What is Argon2 used for?** Password hashing in `create_user` and verification in `login`.
+12. **What does a JWT carry?** A signed `sub` user ID and timestamps in `issue_token`.
+13. **Who chooses a user's cart?** `token_user` verifies the bearer token; API and MCP derive the user ID.
+14. **What can a synthetic user do?** Search and simulate orders; `update_profile` blocks profile edits.
+15. **How is the synthetic location chosen?** `city_location` averages the city's restaurant coordinates.
+16. **How is eval creation limited?** `main.py:eval_token` allows 30 calls per client IP per minute per process.
+17. **What does veg allow?** Only `veg_type=veg` (`eligible`).
+18. **What does Jain allow?** Veg dishes marked `jain_friendly` (`eligible`).
+19. **What does eggetarian allow?** Veg and egg dishes (`eligible`).
+20. **How are allergies checked?** Normalized profile, conversation and request allergen sets filter or reject dishes.
+21. **What if allergen data is unknown?** `eligible` conservatively rejects that dish if any allergy is relevant.
+22. **What does an active conversation budget do?** It tightens the profile budget and persists on the cart (`conversation_state`).
+23. **Can the LLM increase a budget?** No. Only authenticated profile editing can raise the default.
+24. **What happens when an office order exceeds ₹400 and ₹2,000?** The budget blocks it; high value approval is a separate rule (`mutate_cart`).
+25. **Why one restaurant per cart?** `mutate_cart` checks proposed restaurant IDs before writing.
+26. **Can a failed replace empty the cart?** No. Validation occurs before deletion in the same transaction.
+27. **How are opening hours interpreted?** `is_open` uses Asia/Kolkata and handles overnight ranges.
+28. **How is ETA calculated?** `eta` adds prep minutes to Haversine distance divided by 0.3 km/minute.
+29. **What is a cart ETA?** The maximum ETA among its items (`cart`).
+30. **Are ETAs real?** No. The UI and API label them simulated.
+31. **What is MCP?** A protocol for tool discovery and invocation; `mcp_server.py` uses the official Python SDK.
+32. **Why stateless MCP HTTP?** Each request verifies its token without shared user session state.
+33. **Why check Host and Origin?** MCP Streamable HTTP requires protection from cross-site and rebinding requests.
+34. **How does Genie call tools?** `agent.py` uses an authenticated official MCP client over HTTP.
+35. **Can Gemini directly execute Python tools?** No. `run_turn` manually checks and dispatches function calls.
+36. **Can the model place an order?** `AUTONOMOUS` excludes `place_order` and `approve_high_value`.
+37. **Does confirmation ID mean consent?** No. A fresh Confirm action is recorded before Genie placement.
+38. **What binds a confirmation?** Owner, cart/profile/constraint versions, total and expiry (`Confirmation`).
+39. **What prevents duplicate placement?** Row locks, consumed timestamp and unique `orders.confirmation_id`.
+40. **Why snapshot order items?** Later menu changes cannot rewrite order history (`OrderItem`).
+41. **How does status survive restarts?** `get_order` derives it from saved placement time and ETA.
+42. **When can cancellation happen?** Only in PLACED or ACCEPTED (`cancel`).
+43. **What is streamed to the UI?** Gemini text, tool progress and a final event (`chat_stream`).
+44. **What does the evaluation runner judge?** Actual cart/order safety and tool traces for at least 25 supplied intents.
+45. **What remains unverified?** PostgreSQL CI, live Gemini, Inspector and deployed browser behavior (`REQUIREMENTS_TRACEABILITY.md`).

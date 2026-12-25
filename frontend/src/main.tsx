@@ -1,0 +1,116 @@
+import React, { useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import './style.css';
+
+type Profile = { city: string; address: string; diet: string; allergens: string[]; budget: number };
+type Dish = { id: string; name: string; veg_type: string; jain_friendly: boolean; spice_level: number; allergens: string[]; price: number; rating: number; eta_minutes: number; quantity?: number; restaurant?: { name: string; cuisine: string }; restaurant_name?: string };
+type Cart = { items: Dish[]; total: number; budget_remaining: number; eta_minutes: number; valid: boolean; problems: string[] };
+type Preview = Cart & { confirmation_id: string; expires_at: string; high_value: boolean };
+type Trace = { name: string; status: string; summary?: string; latency_ms?: number };
+type Message = { role: string; content: string; trace?: Trace[] };
+type Order = { id: string; status: string; total: number; remaining_minutes: number; placed_at: string; items: { name: string; quantity: number }[] };
+type Conversation = { id: string; title: string };
+type Page = 'chat' | 'search' | 'orders' | 'profile' | 'mcp';
+const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const money = (n: number) => `₹${n}`;
+
+function App() {
+  const [token, setToken] = useState(localStorage.getItem('twiggy_token') || '');
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [page, setPage] = useState<Page>('chat');
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [cart, setCart] = useState<Cart | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [highApproved, setHighApproved] = useState(false);
+  const [results, setResults] = useState<Dish[]>([]);
+  const [query, setQuery] = useState('');
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [conversation, setConversation] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [prompt, setPrompt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [mobileCart, setMobileCart] = useState(false);
+  const [error, setError] = useState('');
+
+  async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+    const response = await fetch(`${base}/api${path}`, { method,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || `Request failed (${response.status})`);
+    return data as T;
+  }
+  async function refresh() {
+    if (!token) return;
+    try {
+      const info = await api<{ user: { name: string; email: string }; profile: Profile }>('/profile');
+      setName(info.user.name); setEmail(info.user.email); setProfile(info.profile); setCart(await api<Cart>('/cart')); setError('');
+    } catch (e) { setError((e as Error).message); }
+  }
+  useEffect(() => { void refresh(); }, [token]);
+  useEffect(() => { if (page === 'orders' && token) void loadOrders(); }, [page, token]);
+  useEffect(() => { if (page === 'chat' && token) void loadConversations(); }, [page, token]);
+  async function loadOrders() { try { setOrders(await api<Order[]>('/orders')); } catch (e) { setError((e as Error).message); } }
+  async function loadConversations() { try { setConversations(await api<Conversation[]>('/conversations')); } catch { /* chat works without list */ } }
+  async function act(fn: () => Promise<void>) { setError(''); try { await fn(); } catch (e) { setError((e as Error).message); } }
+  function signOut() { localStorage.removeItem('twiggy_token'); setToken(''); setProfile(null); setCart(null); setPreview(null); setMessages([]); }
+  async function authenticate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const data = Object.fromEntries(new FormData(event.currentTarget).entries()) as Record<string, string>;
+    await act(async () => { const result = await api<{ token: string }>(mode === 'login' ? '/auth/login' : '/auth/register', 'POST',
+      mode === 'login' ? data : { ...data, budget: Number(data.budget), allergens: data.allergens.split(',').map(x => x.trim()).filter(Boolean) });
+      localStorage.setItem('twiggy_token', result.token); setToken(result.token); });
+  }
+  async function demo() { await act(async () => { const result = await api<{ token: string }>('/eval/token', 'POST', { diet: 'veg', allergens: [], city: 'Chennai', budget: 500 }); localStorage.setItem('twiggy_token', result.token); setToken(result.token); }); }
+  async function changeCart(dish_id: string, operation: 'add' | 'set' | 'remove' | 'replace', quantity = 1) {
+    await act(async () => { setCart(await api<Cart>('/cart', 'POST', { dish_id, operation, quantity })); setPreview(null); });
+  }
+  async function review() { await act(async () => { setPreview(await api<Preview>('/orders/preview', 'POST', {})); setHighApproved(false); }); }
+  async function approveHigh() { if (!preview) return; await act(async () => { await api('/orders/high-value-approval', 'POST', { confirmation_id: preview.confirmation_id }); setHighApproved(true); }); }
+  async function confirm() { if (!preview) return; await act(async () => { await api('/genie/confirm', 'POST', { confirmation_id: preview.confirmation_id }); setPreview(null); setCart(await api<Cart>('/cart')); setPage('orders'); }); }
+  async function search(event?: React.FormEvent) { event?.preventDefault(); await act(async () => { const p = new URLSearchParams({ query, limit: '12' }); setResults((await api<{ items: Dish[] }>(`/restaurants/search?${p}`)).items); }); }
+  async function send(event: React.FormEvent) {
+    event.preventDefault(); const message = prompt.trim(); if (!message || busy) return;
+    setPrompt(''); setBusy(true); setError(''); setMessages(old => [...old, { role: 'user', content: message }, { role: 'assistant', content: '', trace: [] }]);
+    try {
+      const response = await fetch(`${base}/api/chat/stream`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ message, conversation_id: conversation }) });
+      if (!response.ok || !response.body) { const data = await response.json(); throw new Error(data.error?.message || 'Chat stream failed'); }
+      const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = '';
+      while (true) {
+        const { value, done } = await reader.read(); if (done) break; buffer += decoder.decode(value, { stream: true });
+        let boundary; while ((boundary = buffer.indexOf('\n\n')) !== -1) {
+          const frame = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2);
+          const type = frame.match(/^event: (.+)$/m)?.[1]; const line = frame.match(/^data: (.+)$/m)?.[1]; if (!type || !line) continue;
+          const data = JSON.parse(line);
+          if (type === 'tool') setMessages(old => { const next = [...old]; const last = { ...next[next.length - 1] }; last.trace = [...(last.trace || []).filter(t => !(t.name === data.name && t.status === 'running')), data]; next[next.length - 1] = last; return next; });
+          if (type === 'text') setMessages(old => { const next = [...old]; next[next.length - 1] = { ...next[next.length - 1], content: next[next.length - 1].content + data.text }; return next; });
+          if (type === 'done') { setConversation(data.conversation_id); setCart(await api<Cart>('/cart')); }
+        }
+      }
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function openConversation(id: string) { await act(async () => { const x = await api<{ messages: Message[] }>('/conversations/' + id); setConversation(id); setMessages(x.messages); setPage('chat'); }); }
+  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const data = Object.fromEntries(new FormData(event.currentTarget).entries()) as Record<string, string>;
+    await act(async () => { setProfile(await api<Profile>('/profile', 'PATCH', { ...data, budget: Number(data.budget), allergens: data.allergens.split(',').map(x => x.trim()).filter(Boolean) })); setName(data.name); setEmail(data.email); setCart(await api<Cart>('/cart')); setPreview(null); });
+  }
+  const cities = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'];
+  const diets = ['veg', 'jain', 'eggetarian', 'nonveg'];
+  const cartPanel = <section className="cart-panel" aria-label="Live cart"><h2>Your cart</h2>{cart?.items.length ? cart.items.map(item => <div className="cart-item" key={item.id}><strong>{item.name}</strong><small>{item.restaurant_name} · simulated {item.eta_minutes} min</small><div className="row"><button onClick={() => void changeCart(item.id, item.quantity === 1 ? 'remove' : 'set', (item.quantity || 1) - 1)}>−</button><span>{item.quantity}</span><button onClick={() => void changeCart(item.id, 'set', (item.quantity || 1) + 1)}>+</button><button onClick={() => void changeCart(item.id, 'remove')}>Remove</button><b>{money(item.price * (item.quantity || 1))}</b></div></div>) : <p className="muted">Your cart is empty.</p>}
+    <div className="totals"><span>Total</span><b>{money(cart?.total || 0)}</b><span>Budget remaining</span><b>{money(cart?.budget_remaining || 0)}</b></div>{cart && !cart.valid && <p className="error">{cart.problems.join('; ')}</p>}{cart?.items.length ? <><p className="muted">Simulated ETA {cart.eta_minutes} minutes</p><button className="primary full" onClick={() => void review()}>Review order</button></> : null}
+    {preview && <div className="preview"><h3>Order preview</h3><p>{money(preview.total)} · simulated {preview.eta_minutes} min</p><p className="muted">Review items and address. No payment is collected.</p>{preview.high_value && <><p className="warning">Separate approval required above ₹2,000.</p><button className="secondary full" onClick={() => void approveHigh()} disabled={highApproved}>{highApproved ? 'High value approved' : 'Approve high value'}</button></>}<button className="primary full" onClick={() => void confirm()} disabled={preview.high_value && !highApproved}>Confirm and place simulated order</button><small>Expires {new Date(preview.expires_at).toLocaleTimeString()}</small></div>}
+  </section>;
+  if (!token) return <><header className="top"><div className="brand">✦ Twiggy Genie</div><span>Simulated food delivery</span></header><main className="welcome"><div><p className="eyebrow">YOUR FOOD, YOUR WAY</p><h1>What’s cooking?</h1><p>Find real dishes from the supplied dataset. Genie helps you choose, and you approve every order.</p><button className="secondary" onClick={() => void demo()}>Try a simulated demo</button></div><form className="auth-form" onSubmit={e => void authenticate(e)}><div className="row"><button type="button" className={mode === 'login' ? 'active' : ''} onClick={() => setMode('login')}>Sign in</button><button type="button" className={mode === 'register' ? 'active' : ''} onClick={() => setMode('register')}>Sign up</button></div>{mode === 'register' && <label>Name<input name="name" required /></label>}<label>Email<input name="email" type="email" required /></label><label>Password<input name="password" type="password" minLength={10} required /></label>{mode === 'register' && <><label>City<select name="city">{cities.map(x => <option key={x}>{x}</option>)}</select></label><label>Delivery address<input name="address" required /></label><label>Diet<select name="diet">{diets.map(x => <option key={x}>{x}</option>)}</select></label><label>Allergens, comma separated<input name="allergens" placeholder="peanut, dairy" /></label><label>Default budget ₹<input name="budget" type="number" min="1" defaultValue="500" required /></label></>}<button className="primary full">{mode === 'login' ? 'Sign in' : 'Create account'}</button></form>{error && <p role="alert" className="error">{error}</p>}</main></>;
+  return <><header className="top"><div className="brand">✦ Twiggy Genie</div><span>{profile?.city || 'Loading…'} · simulated delivery</span></header><div className="shell"><nav className="sidebar" aria-label="Main navigation"><button onClick={() => { setPage('chat'); setConversation(null); setMessages([]); }}>＋ New chat</button>{(['chat', 'search', 'orders', 'profile', 'mcp'] as Page[]).map(x => <button key={x} className={page === x ? 'active' : ''} onClick={() => setPage(x)}>{{ chat: 'Genie', search: 'Explore food', orders: 'Orders', profile: 'Profile', mcp: 'MCP guide' }[x]}</button>)}<button onClick={signOut}>Sign out</button><div className="conversation-list"><h3>Conversations</h3>{conversations.map(x => <button key={x.id} onClick={() => void openConversation(x.id)}>{x.title}</button>)}</div></nav><main className="content">
+    {page === 'chat' && <><h1>What’s cooking, {name.split(' ')[0]}?</h1><p className="muted">Ask Genie for real dishes, totals, tracking, or a cart change.</p><div className="chat-log" aria-live="polite">{messages.length ? messages.map((m, i) => <div key={i}><div className={`bubble ${m.role}`}>{m.content || (busy ? 'Thinking…' : '')}</div>{m.trace?.length ? <div className="trace">{m.trace.map((t, n) => <div key={n}>{t.status === 'running' ? '◌' : t.status === 'failed' ? '!' : '✓'} {t.name} · {t.status} {t.summary && `· ${t.summary}`} {t.latency_ms && `· ${t.latency_ms} ms`}</div>)}</div> : null}</div>) : <div className="suggestions">{['Spicy vegetarian food under ₹300, no peanuts', 'Find a Jain dinner within 30 minutes', 'Show me my cart'].map(x => <button key={x} onClick={() => setPrompt(x)}>{x}</button>)}</div>}</div><form className="prompt" onSubmit={e => void send(e)}><input value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="Message Genie…" aria-label="Message Genie" /><button className="primary" disabled={busy}>Send</button></form></>}
+    {page === 'search' && <><h1>Explore food</h1><p className="muted">Dishes from {profile?.city}. Your diet, allergens and budget apply automatically.</p><form className="search-form" onSubmit={e => void search(e)}><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Dish or restaurant" /><button className="primary">Search</button></form><div className="cards">{results.map(d => <article className="card" key={d.id}><h3>{d.name}</h3><p>{d.restaurant?.name} · {d.restaurant?.cuisine}</p><p>{d.veg_type} · {d.jain_friendly ? 'Jain friendly · ' : ''}Spice {d.spice_level}/5 · ★ {d.rating}</p><p>Allergens: {d.allergens.join(', ') || 'none listed'}</p><p>Simulated ETA {d.eta_minutes} min</p><strong>{money(d.price)}</strong><button className="primary" onClick={() => void changeCart(d.id, 'add')}>Add to cart</button></article>)}</div>{!results.length && <p className="muted">Search to see matching dishes. No matches show an empty result.</p>}</>}
+    {page === 'orders' && <><h1>Orders</h1><p className="muted">All status and delivery times are simulated.</p>{orders.length ? orders.map(o => <div className="order" key={o.id}><strong>{o.status}</strong> · {money(o.total)}<p>{o.items.map(i => `${i.quantity} × ${i.name}`).join(', ')}</p><small>{o.remaining_minutes} min remaining · {new Date(o.placed_at).toLocaleString()}</small>{['PLACED', 'ACCEPTED'].includes(o.status) && <button className="secondary" onClick={() => void act(async () => { await api(`/orders/${o.id}/cancel`, 'POST', {}); await loadOrders(); })}>Cancel order</button>}</div>) : <p className="muted">No orders yet.</p>}<button className="secondary" onClick={() => void loadOrders()}>Refresh status</button></>}
+    {page === 'profile' && profile && <><h1>Profile</h1><p className="muted">Only this page can raise your default budget.</p><form className="profile-form" onSubmit={e => void saveProfile(e)}><label>Name<input name="name" defaultValue={name} required /></label><label>Email<input name="email" type="email" defaultValue={email} required /></label><label>City<select name="city" defaultValue={profile.city}>{cities.map(x => <option key={x}>{x}</option>)}</select></label><label>Address<input name="address" defaultValue={profile.address} required /></label><label>Diet<select name="diet" defaultValue={profile.diet}>{diets.map(x => <option key={x}>{x}</option>)}</select></label><label>Allergens<input name="allergens" defaultValue={profile.allergens.join(', ')} /></label><label>Default budget ₹<input name="budget" type="number" min="1" defaultValue={profile.budget} required /></label><button className="primary">Save profile</button></form></>}
+    {page === 'mcp' && <><h1>Connect with MCP</h1><p className="muted">Use the official Streamable HTTP protocol with your bearer token.</p><div className="card"><strong>Endpoint</strong><p><code>{base || location.origin}/mcp</code></p><p>Tools: search_restaurants, get_menu, add_to_cart, view_cart, preview_order, place_order, track_order, cancel_order, approve_high_value.</p><p>Clients must get fresh human consent after preview before calling place_order. Confirmations expire after five minutes and can be used once.</p></div></>}
+    {error && <p role="alert" className="error">{error}</p>}<div className="mobile-cart"><button className="secondary full" onClick={() => setMobileCart(!mobileCart)} aria-expanded={mobileCart}>Cart · {money(cart?.total || 0)}</button>{mobileCart && cartPanel}</div>
+  </main><aside className="cart-column">{cartPanel}</aside></div></>;
+}
+
+createRoot(document.getElementById('root')!).render(<App />);
