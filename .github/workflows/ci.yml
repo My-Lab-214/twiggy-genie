@@ -11,18 +11,38 @@ permissions:
   contents: read
 
 jobs:
-  node-backend:
+  backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: twiggy
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: twiggy_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U twiggy -d twiggy_test"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql+psycopg://twiggy:test-only-password@localhost:5432/twiggy_test
+      JWT_SECRET: this-is-only-a-ci-test-secret-that-is-long-enough
+      MCP_ALLOWED_HOSTS: localhost,localhost:*,127.0.0.1,127.0.0.1:*
+      MCP_ALLOWED_ORIGINS: http://localhost:5173
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-python@v7
         with:
-          node-version: '24'
-      - name: Verify backend tests
-        run: npm test
-
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: python -m pip install -r backend/requirements.txt
+      - run: python -m pip check
+      - run: alembic upgrade head
+      - run: python -m backend.scripts.seed
+      - run: python -m pytest backend/tests -q
   frontend:
     runs-on: ubuntu-latest
     steps:
@@ -33,34 +53,8 @@ jobs:
         with:
           node-version: '24'
       - name: Install frontend dependencies
-        run: |
-          if [ -f frontend/package-lock.json ]; then
-            npm ci --prefix frontend
-          else
-            npm install --prefix frontend --no-audit --no-fund
-          fi
+        run: npm ci --prefix frontend
+      - name: Typecheck frontend
+        run: npm run typecheck --prefix frontend
       - name: Build frontend
         run: npm run build --prefix frontend
-
-  python-dependencies:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-          cache: pip
-          cache-dependency-path: backend/requirements.txt
-      - name: Install Python environment
-        run: python -m pip install -r backend/requirements.txt
-      - name: Verify Python imports
-        run: python -c "import fastapi, sqlalchemy, alembic, mcp, google.genai"
-      - name: Verify Python dependencies
-        run: python -m pip check
-      - name: Run Python backend tests when present
-        run: |
-          if [ -d backend/tests ]; then
-            python -m pytest backend/tests
-          fi
