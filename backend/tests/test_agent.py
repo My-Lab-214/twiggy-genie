@@ -32,6 +32,14 @@ def test_preview_token_is_not_sent_back_to_model_or_trace():
     assert agent.tool_summary('add_to_cart', {'total': 231}) == 'Cart total ₹231'
 
 
+def test_initial_generic_suggestion_needs_clarification():
+    empty = {'items': []}
+    assert agent.needs_initial_clarification('something nice', [('user', 'something nice')], empty)
+    assert agent.needs_initial_clarification('Anything nice?', [('user', 'Anything nice?')], empty)
+    assert not agent.needs_initial_clarification('order something spicy', [('user', 'order something spicy')], empty)
+    assert not agent.needs_initial_clarification('something nice', [('user', 'old'), ('user', 'something nice')], empty)
+
+
 def test_equivalent_searches_share_one_tool_call_and_grounded_fallback(monkeypatch):
     calls = []
 

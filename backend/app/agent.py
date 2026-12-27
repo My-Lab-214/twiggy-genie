@@ -108,6 +108,13 @@ def grounded_fallback(profile, cart_context, search_results):
     return f"I couldn't find an exact match in {profile['city']}. What dish or cuisine would you like me to try instead?"
 
 
+def needs_initial_clarification(message, history, cart_context):
+    """A first-turn generic compliment is not consent to choose and add a dish."""
+    return (not cart_context['items'] and len(history) == 1 and
+            re.fullmatch(r'(?:something (?:nice|good)|anything nice)[?.!]*',
+                         message.strip().lower()) is not None)
+
+
 async def mcp_client(authorization):
     http = httpx2.AsyncClient(headers={'Authorization': authorization}, timeout=httpx2.Timeout(20.0, read=30.0))
     transport = streamable_http_client(os.getenv('MCP_INTERNAL_URL', f'http://127.0.0.1:{os.getenv("PORT", "8000")}/mcp'), http_client=http)
@@ -284,6 +291,15 @@ async def run_turn(uid, authorization, message, conversation_id=None, emit=None)
         if emit:
             await emit({'type': kind, 'data': data})
     cid, profile, active_budget, history, memory, cart_context, recent_orders = conversation_state(uid, message, conversation_id)
+    if needs_initial_clarification(message, history, cart_context):
+        answer = 'What kind of food are you in the mood for—spicy, comforting, or something light?'
+        with session() as db:
+            save(db, cid, 'assistant', answer, [])
+        await event('text', {'text': answer})
+        result = {'conversation_id': cid, 'message': answer, 'trace': [],
+                  'usage': {'prompt_tokens': 0, 'completion_tokens': 0}}
+        await event('done', result)
+        return result
     contents = [{'role': 'user', 'parts': [{'text': f'Authoritative profile: {json.dumps(profile)}. Active total-cart budget: {active_budget or profile["budget"]}. Current cart: {json.dumps(cart_context)}. Recent order IDs for tracking: {json.dumps(recent_orders)}. Prior eligible favourites (optional hints): {json.dumps(memory)}.'}]}]
     contents += [{'role': 'model' if role == 'assistant' else 'user', 'parts': [{'text': body}]} for role, body in history]
     trace, answer = [], ''
