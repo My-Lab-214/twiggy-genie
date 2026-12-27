@@ -4,7 +4,7 @@ Twiggy Genie is a simulated food ordering application grounded in the supplied I
 
 ## Current verification state
 
-The implementation is pushed to `codex/cloud-bootstrap` and [CI run 4](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52055274830) passed: PostgreSQL migration and seed, 18 Python tests including official MCP client contracts, frontend typecheck and build, and a basic secret-pattern check. The draft PR is [#1](https://github.com/My-Lab-214/twiggy-genie/pull/1); `main` is unchanged. This local machine has no runnable Python, PostgreSQL, or Codespace, so Codespaces startup has not been tried here. No live Gemini evaluation, remote MCP Inspector result, Render/Vercel/Neon deployment, public URL, or browser end-to-end result is claimed.
+The implementation is pushed to `codex/cloud-bootstrap` and [CI run 5](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52055843279) passed: PostgreSQL migration, seed twice, 18 Python tests including official MCP client contracts, frontend typecheck/build, and a basic secret-pattern check. The draft PR is [#1](https://github.com/My-Lab-214/twiggy-genie/pull/1); `main` is unchanged. A separate free [Render API preview](https://twiggy-genie-v1-preview.onrender.com/api/health) and [Vercel frontend preview](https://twiggy-genie-v1-preview.vercel.app) are live from the feature branch. Browser testing passed demo sign-in, dataset search, cart, preview, simulated placement and cancellation. Genie lacks a configured server-side Gemini key; live model evaluation and remote Inspector are pending. Codespaces startup is pending.
 
 ## Cloud development
 
@@ -80,9 +80,9 @@ Use `--limit 40` if quota permits. Each supplied intent gets a fresh evaluation 
 
 ## Deployment and recovery
 
-Render: create a free Python web service from the feature branch using `render.yaml`, set production `DATABASE_URL`, `JWT_SECRET`, `GEMINI_API_KEY`, `FRONTEND_ORIGIN`, `MCP_ALLOWED_HOSTS` (Render host and host with `:*`), and `MCP_ALLOWED_ORIGINS` (the exact Vercel origin). `MCP_INTERNAL_URL` can be omitted; the server uses loopback and `PORT`. Render's start command migrates, seeds, then serves the single app. Check `/api/health` and Render logs before announcing availability.
+Render: the separate free service `twiggy-genie-v1-preview` is on `codex/cloud-bootstrap` with auto-deploy disabled. It connects to the production branch of the free Neon `twiggy-genie-v1` project. Startup migrated, seeded, and served the app; `/api/health` returned 120 restaurants and 3,000 dishes. `DATABASE_URL` and `JWT_SECRET` are set only on Render. Exact Vercel origins and the Render MCP Host are allowed. Set `GEMINI_API_KEY` as a Render secret before Genie or live evaluation can run. The existing `twiggy-genie` Render service on `main` was not changed.
 
-Vercel: import `frontend/` as root, use its Vite settings and set public `VITE_API_BASE_URL` to the actual HTTPS Render origin. Keep all secrets on Render. Set exact reciprocal `FRONTEND_ORIGIN`. Keep main protected and deploy main only after PR checks and preview review. No resources or paid upgrades have been created here.
+Vercel: the separate Hobby project `twiggy-genie-v1-preview` builds `frontend/` from the feature branch. Its public `VITE_API_BASE_URL` is the Render preview origin. The tested frontend URL is [twiggy-genie-v1-preview.vercel.app](https://twiggy-genie-v1-preview.vercel.app). Keep all secrets on Render. Keep main protected and deploy main only after PR checks and preview review. No paid upgrades were made.
 
 For rollback, redeploy a previously verified Render commit and matching Vercel commit. Database migrations are forward only in normal operation; take a Neon backup before any destructive schema rollback. Check Render startup logs for migration/seed errors, GitHub Actions logs for CI, Vercel build logs for frontend, and Neon connection metrics for database failures. Render Free may sleep, and Neon may scale to zero; test cold starts and keep the services configured through January 31. Continuous uptime requires separately approved resources or monitoring, and is not promised.
 

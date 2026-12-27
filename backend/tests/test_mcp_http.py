@@ -39,6 +39,10 @@ def test_http_transport_auth_and_discovery():
                     'diet': 'veg', 'allergens': [], 'city': 'Bengaluru', 'budget': 500})
                 assert token_response.status_code == 200
                 token = token_response.json()['token']
+                chat = await http.post(base + '/api/chat', headers={'Authorization': 'Bearer ' + token},
+                                       json={'message': 'Show me my cart'})
+                assert chat.status_code == 200
+                assert 'GEMINI_API_KEY' in chat.json()['message']
             async with httpx2.AsyncClient(headers={'Authorization': 'Bearer ' + token},
                                          timeout=httpx2.Timeout(15.0, read=30.0)) as http_client:
                 transport = streamable_http_client(base + '/mcp', http_client=http_client)

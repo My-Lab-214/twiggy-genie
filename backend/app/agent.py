@@ -195,6 +195,8 @@ async def run_turn(uid, authorization, message, conversation_id=None, emit=None)
     trace, answer = [], ''
     usage = {'prompt_tokens': 0, 'completion_tokens': 0}
     try:
+        if not os.getenv('GEMINI_API_KEY'):
+            raise c.Problem('AI_UNAVAILABLE', 'Set GEMINI_API_KEY to enable Genie. Commerce and MCP are available.', 503)
         http, client = await mcp_client(authorization)
         async with http:
             async with client:

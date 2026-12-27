@@ -1,6 +1,6 @@
 # Requirements traceability
 
-Source review date: 2026-12-25; verification updated 2026-12-27. [CI run 4](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52055274830) passed PostgreSQL migration, seed, 18 Python tests, frontend typecheck/build and a basic secret-pattern check. "Coded" means a path exists; it does not claim a live model call, deployed browser test or remote Inspector result. The local environment has no runnable Python or PostgreSQL.
+Source review date: 2026-12-25; verification updated 2026-12-27. [CI run 5](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52055843279) passed PostgreSQL migration, seed twice, 18 Python tests, frontend typecheck/build and a basic secret-pattern check. A feature-branch browser preview passed demo sign-in, search, cart, preview, simulated placement and cancellation. "Coded" does not claim a live model call or remote Inspector result. The local environment has no runnable Python or PostgreSQL.
 
 | Requirement | Code path | Verification evidence / remaining check | State |
 | --- | --- | --- | --- |
@@ -22,13 +22,13 @@ Source review date: 2026-12-25; verification updated 2026-12-27. [CI run 4](http
 | Official MCP, eight tools, auth, Host/Origin | `mcp_server.py` | official in-memory and HTTP SDK client tests passed; remote Inspector pending | Partial |
 | Hosted Gemini manual tool loop | `agent.py:gemini,run_turn`; `scripts/check_gemini.py` | live key/model call and free quota pending | Partial |
 | SSE actual text and tool trace | `agent.py:gemini,stream_turn`; `main.py:chat_stream`; `frontend/src/main.tsx` | stream integration test pending | Partial |
-| React/TypeScript/Tailwind UI | `frontend/src/main.tsx`, `style.css` | typecheck and Vite build passed; browser testing pending | Partial |
+| React/TypeScript/Tailwind UI | `frontend/src/main.tsx`, `style.css` | typecheck/build and the primary public browser ordering flow passed; mobile/incognito pending | Partial |
 | Simulated status/cancellation | `commerce.py:get_order,cancel` | cancellation test passed; restart test pending | Partial |
 | Prior-order preference memory | `agent.py:conversation_state` | semantic model test pending | Partial |
 | 25 actual intent evaluations | `evals/run.py` | not run: live backend, key/quota needed | Blocked |
-| PostgreSQL Actions checks | `.github/workflows/ci.yml` | [CI run 4](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52055274830) passed: migration, seed, 18 tests, frontend build | Passed |
+| PostgreSQL Actions checks | `.github/workflows/ci.yml` | [CI run 5](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52055843279) passed: migration, seed twice, 18 tests, frontend build | Passed |
 | Codespaces one command | `.devcontainer/`, `scripts/dev.sh` | Codespace execution pending | Partial |
-| Render/Vercel/Neon deployment | `render.yaml`, `frontend/vercel.json` | account setup, URLs, smoke/Incognito pending | Blocked |
+| Render/Vercel/Neon deployment | `render.yaml`, `frontend/vercel.json` | Free feature-branch Render/Vercel previews and Neon project live; health and browser commerce flow passed; Gemini, Inspector, incognito pending | Partial |
 | Documentation and handover | `README.md`, `ARCHITECTURE.md`, `docs/*` | local file review only | Draft |
 
-No live evaluation or deployment has been verified. No competition entry has been submitted.
+No live Gemini evaluation or remote Inspector result has been verified. No competition entry has been submitted.

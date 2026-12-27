@@ -2,6 +2,7 @@
 set -euo pipefail
 test -n "${DATABASE_URL:-}" || { echo 'DATABASE_URL is required'; exit 1; }
 test -n "${JWT_SECRET:-}" || { echo 'JWT_SECRET is required'; exit 1; }
+export PORT="${PORT:-10000}"
 retry() {
   local attempt=1
   until "$@"; do
