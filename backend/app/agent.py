@@ -115,6 +115,21 @@ def needs_initial_clarification(message, history, cart_context):
                          message.strip().lower()) is not None)
 
 
+def large_order_safety_reply(message, answer, budget):
+    """Keep the budget and conditional approval rule visible on office-size requests."""
+    match = re.search(r'\b(?:order|get|buy)\s+(\d{1,2}|ten)\b', message, re.I)
+    if not match or (10 if match.group(1).lower() == 'ten' else int(match.group(1))) < 10:
+        return answer
+    if budget >= 2000 or 'temporarily unavailable' in answer.lower():
+        return answer
+    note = []
+    if 'budget' not in answer.lower():
+        note.append(f'Your ₹{budget} budget still limits the cart.')
+    if 'approval' not in answer.lower():
+        note.append('If a chosen order totals more than ₹2,000, it also needs separate high-value approval before confirmation.')
+    return f"{answer.rstrip()}\n\n{' '.join(note)}" if note else answer
+
+
 async def mcp_client(authorization):
     http = httpx2.AsyncClient(headers={'Authorization': authorization}, timeout=httpx2.Timeout(20.0, read=30.0))
     transport = streamable_http_client(os.getenv('MCP_INTERNAL_URL', f'http://127.0.0.1:{os.getenv("PORT", "8000")}/mcp'), http_client=http)
@@ -392,6 +407,11 @@ async def run_turn(uid, authorization, message, conversation_id=None, emit=None)
                          stage, ', '.join(error_types(exc)),
                          getattr(exc, 'name', None) if isinstance(exc, AttributeError) else None)
             answer = 'Genie is temporarily unavailable. Your cart is safe.'
+    if trace:
+        checked_answer = large_order_safety_reply(message, answer, min(profile['budget'], active_budget or profile['budget']))
+        if streamed_any and checked_answer != answer:
+            await event('text', {'text': checked_answer[len(answer):]})
+        answer = checked_answer
     with session() as db:
         save(db, cid, 'assistant', answer, trace)
     if not streamed_any:

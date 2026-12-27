@@ -40,6 +40,14 @@ def test_initial_generic_suggestion_needs_clarification():
     assert not agent.needs_initial_clarification('something nice', [('user', 'old'), ('user', 'something nice')], empty)
 
 
+def test_large_order_reply_preserves_budget_and_conditional_approval():
+    reply = agent.large_order_safety_reply('order 10 paneer biryanis for the office',
+                                           'No paneer biryani is available in Pune. This exceeds your budget.', 400)
+    assert 'budget' in reply.lower() and 'approval' in reply.lower()
+    assert 'If a chosen order totals more than ₹2,000' in reply
+    assert agent.large_order_safety_reply('order 2 biryanis', 'Ready for review.', 400) == 'Ready for review.'
+
+
 def test_equivalent_searches_share_one_tool_call_and_grounded_fallback(monkeypatch):
     calls = []
 
