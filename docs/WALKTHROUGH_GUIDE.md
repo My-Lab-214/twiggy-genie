@@ -1,6 +1,6 @@
 # Twiggy Genie walkthrough in plain English
 
-This guide explains the implemented Python path. PostgreSQL migration, repeatable seed and 19 Python tests passed in GitHub Actions. A public feature-branch preview passed the browser ordering flow. A real Gemini turn called MCP `view_cart`, and the official Inspector CLI remotely listed tools and called `view_cart`. The first 25 live supplied intents scored 22 programmatic successes, with three task failures and zero observed constraint violations; recommendation quality still needs human review.
+This guide explains the implemented Python path. PostgreSQL migration, repeatable seed and Python tests passed in GitHub Actions. A public feature-branch preview passed configurable demo setup, automatic paginated food discovery, chat-to-checkout and simulated ordering. A real Gemini turn called MCP `view_cart`, and the official Inspector CLI remotely listed tools and called `view_cart`. The first 25 live supplied intents on an older commit scored 22 programmatic successes, with three task failures and zero observed constraint violations; recommendation quality still needs human review.
 
 ## What happens when someone orders
 
@@ -43,7 +43,7 @@ This guide explains the implemented Python path. PostgreSQL migration, repeatabl
 | `backend/app/main.py` | REST, SSE, auth dependency, CORS, MCP mount | Route ownership and error shape |
 | `frontend/src/main.tsx` | Browser forms, chat, cart and approval | Fresh explicit human action |
 | `evals/run.py`, `evals/run_live.mjs` | Live supplied-intent run | Measures actual state, records failures honestly |
-| `backend/tests/` | PostgreSQL and SDK tests | Regression checks once CI can run |
+| `backend/tests/` | PostgreSQL and SDK tests | CI regression checks |
 
 ## Interview questions and code-grounded answers
 
@@ -91,4 +91,4 @@ This guide explains the implemented Python path. PostgreSQL migration, repeatabl
 42. **When can cancellation happen?** Only in PLACED or ACCEPTED (`cancel`).
 43. **What is streamed to the UI?** Gemini text, tool progress and a final event (`chat_stream`).
 44. **What does the evaluation runner judge?** Actual cart/order safety and tool traces for at least 25 supplied intents.
-45. **What remains unverified?** PostgreSQL CI, live Gemini, Inspector and deployed browser behavior (`REQUIREMENTS_TRACEABILITY.md`).
+45. **What remains unverified?** Codespaces startup, incognito/mobile browser behavior, and broader human review of recommendations (`REQUIREMENTS_TRACEABILITY.md`).
