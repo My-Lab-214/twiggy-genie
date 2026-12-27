@@ -1,6 +1,6 @@
 # Requirements traceability
 
-Source review date: 2026-12-25; verification updated 2026-12-27. [CI run 11](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52090126652) passed PostgreSQL migration, seed twice, 19 Python tests, frontend typecheck/build and a basic secret-pattern check. A feature-branch browser preview passed demo sign-in, search, cart, preview, simulated placement and cancellation. One live Gemini turn used MCP `view_cart`; the official Inspector CLI remotely discovered nine tools and called `view_cart`. The [25-intent report](../evals/results/20261227T100524Z.md) records 22 programmatic successes, three task failures and zero observed constraint violations. The local environment has no runnable Python or PostgreSQL. Codespaces startup and incognito testing remain pending.
+Source review date: 2026-12-25; verification updated 2026-12-27. [CI run 12](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52092724985) passed PostgreSQL migration, seed twice, 19 Python tests, frontend typecheck/build and a basic secret-pattern check. A feature-branch browser preview passed demo sign-in, search, cart, preview, simulated placement and cancellation. One live Gemini turn used MCP `view_cart`; the official Inspector CLI remotely discovered nine tools and called `view_cart`; bearer-authenticated SSE emitted text, tool states and completion. The [25-intent report](../evals/results/20261227T100524Z.md) on commit `99890ba` records 22 programmatic successes, three task failures and zero observed constraint violations. Targeted retests of intents 5 and 23 passed on later deployed commit `015b9ed`. The local environment has no runnable Python or PostgreSQL. Codespaces startup and incognito testing remain pending.
 
 | Requirement | Code path | Verification evidence / remaining check | State |
 | --- | --- | --- | --- |
@@ -21,12 +21,12 @@ Source review date: 2026-12-25; verification updated 2026-12-27. [CI run 11](htt
 | Genie fresh human approval and MCP placement | `main.py:genie_confirm`; `agent.py:AUTONOMOUS,mcp_call` | public browser preview, confirmation and placement passed; live intent 15 did not prepare an order because requested dish absent in city | Partial |
 | Official MCP, eight tools, auth, Host/Origin | `mcp_server.py` | official in-memory and HTTP SDK tests passed; Inspector CLI remotely listed nine tools and called `view_cart`; unauthenticated `/mcp` returned 401 | Live verified |
 | Hosted Gemini manual tool loop | `agent.py:gemini,run_turn`; `scripts/check_gemini.py` | live model response and MCP tool call passed; evaluation encountered transient HTTP 429/503 | Partial |
-| SSE actual text and tool trace | `agent.py:gemini,stream_turn`; `main.py:chat_stream`; `frontend/src/main.tsx` | stream integration test pending | Partial |
+| SSE actual text and tool trace | `agent.py:gemini,stream_turn`; `main.py:chat_stream`; `frontend/src/main.tsx` | live authenticated SSE returned pending/running/completed tool events, text and done; browser reconnect behavior pending | Partial |
 | React/TypeScript/Tailwind UI | `frontend/src/main.tsx`, `style.css` | typecheck/build and the primary public browser ordering flow passed; mobile/incognito pending | Partial |
 | Simulated status/cancellation | `commerce.py:get_order,cancel` | cancellation test passed; restart test pending | Partial |
 | Prior-order preference memory | `agent.py:conversation_state` | semantic model test pending | Partial |
 | 25 actual intent evaluations | `evals/run.py`, `evals/run_live.mjs` | [25 live cases](../evals/results/20261227T100524Z.md): 22 success, three task failures, zero observed constraint violations; quality requires human review | Completed with failures |
-| PostgreSQL Actions checks | `.github/workflows/ci.yml` | [CI run 11](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52090126652) passed: migration, seed twice, 19 tests, frontend build | Passed |
+| PostgreSQL Actions checks | `.github/workflows/ci.yml` | [CI run 12](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52092724985) passed: migration, seed twice, 19 tests, frontend build | Passed |
 | Codespaces one command | `.devcontainer/`, `scripts/dev.sh` | Codespace execution pending | Partial |
 | Render/Vercel/Neon deployment | `render.yaml`, `frontend/vercel.json` | Free feature-branch previews and Neon project live; health, browser commerce, Gemini turn and remote Inspector passed; incognito pending | Partial |
 | Documentation and handover | `README.md`, `ARCHITECTURE.md`, `docs/*` | local file review only | Draft |
