@@ -4,7 +4,7 @@ Twiggy Genie is a simulated food ordering application grounded in the supplied I
 
 ## Current verification state
 
-The implementation is pushed to `codex/cloud-bootstrap` and [CI run 5](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52055843279) passed: PostgreSQL migration, seed twice, 18 Python tests including official MCP client contracts, frontend typecheck/build, and a basic secret-pattern check. The draft PR is [#1](https://github.com/My-Lab-214/twiggy-genie/pull/1); `main` is unchanged. A separate free [Render API preview](https://twiggy-genie-v1-preview.onrender.com/api/health) and [Vercel frontend preview](https://twiggy-genie-v1-preview.vercel.app) are live from the feature branch. Browser testing passed demo sign-in, dataset search, cart, preview, simulated placement and cancellation. Genie lacks a configured server-side Gemini key; live model evaluation and remote Inspector are pending. Codespaces startup is pending.
+The implementation is pushed to `codex/cloud-bootstrap` and [CI run 6](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52057762310) passed: PostgreSQL migration, seed twice, 18 Python tests including official MCP client contracts, frontend typecheck/build, and a basic secret-pattern check. The draft PR is [#1](https://github.com/My-Lab-214/twiggy-genie/pull/1); `main` is unchanged. A separate free [Render API preview](https://twiggy-genie-v1-preview.onrender.com/api/health) and [Vercel frontend preview](https://twiggy-genie-v1-preview.vercel.app) are live from the feature branch. Browser testing passed demo sign-in, dataset search, cart, preview, simulated placement and cancellation. Genie lacks a configured server-side Gemini key; live model evaluation and remote Inspector are pending. Codespaces startup is pending.
 
 ## Cloud development
 
@@ -56,7 +56,7 @@ curl -sS -X POST http://localhost:8000/api/eval/token \
   -d '{"diet":"veg","allergens":["peanuts"],"city":"Chennai","budget":500}'
 ```
 
-Use the returned token as `Authorization: Bearer <token>` with REST or the official Streamable HTTP MCP endpoint at `http://localhost:8000/mcp`. In MCP Inspector, select Streamable HTTP, enter the endpoint and bearer header, connect, list tools, then call `view_cart` or `search_restaurants`. The eight mandatory tools and extra `approve_high_value` are listed in [the API contract](docs/API_CONTRACT.md). Remote Inspector compatibility is pending live verification.
+Use the returned token as `Authorization: Bearer <token>` with REST or the official Streamable HTTP MCP endpoint at `http://localhost:8000/mcp`. For the public preview, request a fresh token from `https://twiggy-genie-v1-preview.onrender.com/api/eval/token`, then configure MCP Inspector for Streamable HTTP at `https://twiggy-genie-v1-preview.onrender.com/mcp` with the bearer header. Connect, list tools, and call `view_cart` or `search_restaurants`. The eight mandatory tools and extra `approve_high_value` are listed in [the API contract](docs/API_CONTRACT.md). An unauthenticated public `/mcp` request returned 401; an actual remote Inspector session is pending.
 
 ## Safety contract
 
