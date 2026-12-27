@@ -63,8 +63,12 @@ def tool_summary(name, result):
 
 
 def compact_dish(item):
-    return {key: item[key] for key in ('id', 'restaurant_id', 'name', 'price', 'veg_type', 'jain_friendly',
-                                      'allergens', 'spice_level', 'rating', 'eta_minutes', 'quantity') if key in item}
+    compact = {key: item[key] for key in ('id', 'restaurant_id', 'name', 'price', 'veg_type', 'jain_friendly',
+                                        'allergens', 'spice_level', 'rating', 'eta_minutes', 'quantity') if key in item}
+    restaurant = item.get('restaurant') or {}
+    if restaurant.get('name') or item.get('restaurant_name'):
+        compact['restaurant_name'] = restaurant.get('name') or item['restaurant_name']
+    return compact
 
 
 def model_tool_result(name, result):
@@ -344,8 +348,7 @@ async def run_turn(uid, authorization, message, conversation_id=None, emit=None)
                                 'arguments': safe_args(args) if isinstance(args, dict) else {}, 'summary': summary,
                                 'latency_ms': round((time.monotonic() - start) * 1000)}
                         if name == 'search_restaurants' and 'error' not in result:
-                            item['cards'] = [compact_dish(x) | {'restaurant_name': x.get('restaurant', {}).get('name', '')}
-                                             for x in result.get('items', [])[:3]]
+                            item['cards'] = [compact_dish(x) for x in result.get('items', [])[:3]]
                         trace.append(item)
                         await event('tool', item)
                         if name == 'preview_order' and 'confirmation_id' in result:

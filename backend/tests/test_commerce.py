@@ -67,6 +67,7 @@ def test_diet_allergen_and_injection_exclusion():
 
 def test_search_filters_and_pagination():
     user = new_user(budget=1000)
+    mumbai_user = new_user(city='Mumbai', budget=1000)
     with session() as db:
         user_id = uid(user)
         page = c.search(db, user_id, {'min_rating': 4.5, 'spice_min': 3, 'spice_max': 4,
@@ -84,7 +85,7 @@ def test_search_filters_and_pagination():
         typo = c.search(db, user_id, {'query': 'biriyani', 'open_only': False})
         assert biryani['total'] > 0 and [x['id'] for x in typo['items']] == [x['id'] for x in biryani['items']]
         assert c.normalize_food_query('paneer gravy') == ['paneer butter masala', 'kadai paneer']
-        informal = c.search(db, user_id, {'query': 'spicy biriyani under ₹500', 'open_only': False})
+        informal = c.search(db, uid(mumbai_user), {'query': 'spicy biriyani under ₹500', 'open_only': False})
         assert informal['total'] > 0
         assert all('biryani' in x['name'].lower() and x['spice_level'] >= 3 and x['price'] <= 500
                    for x in informal['items'])
@@ -195,7 +196,7 @@ def test_conversation_restrictions_persist_and_invalidate():
     from backend.app.agent import conversation_state
     user = new_user(budget=1000)
     user_id = uid(user)
-    cid, _, budget, _, _ = conversation_state(user_id, 'Vegetarian dinner without dairy under ₹350', None)
+    cid, _, budget, _, _, _, _ = conversation_state(user_id, 'Vegetarian dinner without dairy under ₹350', None)
     assert budget == 350
     with session() as db:
         state = c.cart(db, user_id)
