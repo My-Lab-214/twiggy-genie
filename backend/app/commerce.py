@@ -106,8 +106,10 @@ def create_user(db, data, synthetic=False):
         raise Problem('EMAIL_EXISTS', 'Email already registered', 409)
     uid = str(uuid.uuid4())
     user = User(id=uid, name=name, email=email, password_hash=password_hash, synthetic=synthetic)
-    db.add_all([user, Profile(user_id=uid, city=city, address=address, lat=lat, lng=lng,
-                              diet=diet, allergens=allergens, budget=budget), Cart(user_id=uid)])
+    db.add(user)
+    db.flush()
+    db.add_all([Profile(user_id=uid, city=city, address=address, lat=lat, lng=lng,
+                        diet=diet, allergens=allergens, budget=budget), Cart(user_id=uid)])
     db.flush()
     return {'token': issue_token(uid), 'user': user_public(user)}
 
@@ -367,6 +369,7 @@ def place(db, uid, cid, require_genie=False):
     order = Order(id=oid, user_id=uid, restaurant_id=c.restaurant_id, total=state['total'],
                   eta_minutes=state['eta_minutes'], confirmation_id=cid)
     db.add(order)
+    db.flush()
     for item in state['items']:
         db.add(OrderItem(order_id=oid, dish_id=item['id'], name=item['name'], price=item['price'], quantity=item['quantity']))
     x.consumed_at = utcnow()
