@@ -1,6 +1,7 @@
 """PostgreSQL integration tests run after Alembic and seed in CI."""
 import uuid
 import os
+from collections import deque
 from types import SimpleNamespace
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor
@@ -190,6 +191,16 @@ def test_eval_user_restrictions():
         assert result['token']
         with pytest.raises(c.Problem):
             c.update_profile(db, user_id, {'budget': 5000})
+
+
+def test_eval_token_rate_limit(monkeypatch):
+    from backend.app import main
+    ip = 'test-rate-limit-client'
+    monkeypatch.setitem(main.eval_hits, ip, deque([main.time.monotonic()] * 30))
+    request = SimpleNamespace(client=SimpleNamespace(host=ip))
+    with pytest.raises(c.Problem) as error:
+        main.eval_token(main.EvalInput(city='Mumbai', diet='veg', allergens=[], budget=500), request)
+    assert error.value.code == 'RATE_LIMIT' and error.value.status == 429
 
 
 def test_conversation_restrictions_persist_and_invalidate():
