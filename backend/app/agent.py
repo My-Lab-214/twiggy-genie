@@ -91,7 +91,7 @@ def gemini_schema(value):
 
 def tool_declarations(listed):
     return [{'name': tool.name, 'description': tool.description or '',
-             'parameters': gemini_schema(tool.inputSchema)}
+             'parameters': gemini_schema(tool.input_schema)}
             for tool in listed.tools if tool.name in AUTONOMOUS]
 
 
