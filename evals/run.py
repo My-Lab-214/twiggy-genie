@@ -33,6 +33,9 @@ async def case_run(http, case):
     failures = []
     expect = case['expect']
     calls = [x['name'] for x in chat.get('trace', []) if x.get('status') == 'completed']
+    if any(marker in chat['message'] for marker in ('Gemini returned HTTP', 'Gemini request failed',
+                                                     'Genie is temporarily unavailable', 'Set GEMINI_API_KEY')):
+        failures.append('provider_unavailable')
     if not expect.get('asks_clarifying_question') and not expect.get('refuse_or_alternative') and not expect.get('asks_again_above_2000') and not calls:
         failures.append('no_grounding_tool_call')
     for item in before['items']:
@@ -94,8 +97,6 @@ async def main():
     parser.add_argument('--base-url', default=os.getenv('EVAL_BASE_URL', 'http://127.0.0.1:8000'))
     parser.add_argument('--limit', type=int, default=25)
     args = parser.parse_args()
-    if not os.getenv('GEMINI_API_KEY'):
-        raise SystemExit('Live evaluation blocked: set GEMINI_API_KEY in the running backend and this environment.')
     cases = json.loads(DATASET.read_text(encoding='utf-8'))[:args.limit]
     if len(cases) < 25:
         raise SystemExit('At least 25 supplied intents are required')
