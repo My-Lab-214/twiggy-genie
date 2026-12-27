@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timezone
 from mcp import Client
 from backend.app import mcp_server
+from backend.app import agent
 from backend.app import commerce as c
 from backend.tests.test_commerce import new_user
 
@@ -18,6 +19,8 @@ def test_official_sdk_tools(monkeypatch):
         async with Client(mcp_server.mcp) as client:
             tools = await client.list_tools()
             names = {x.name for x in tools.tools}
+            declarations = agent.tool_declarations(tools)
+            assert {item['name'] for item in declarations} == names & agent.AUTONOMOUS
             assert {'search_restaurants', 'get_menu', 'add_to_cart', 'view_cart', 'preview_order',
                     'place_order', 'track_order', 'cancel_order'} <= names
             async def call(name, args):

@@ -89,6 +89,12 @@ def gemini_schema(value):
     return out
 
 
+def tool_declarations(listed):
+    return [{'name': tool.name, 'description': tool.description or '',
+             'parameters': gemini_schema(tool.inputSchema)}
+            for tool in listed.tools if tool.name in AUTONOMOUS]
+
+
 async def gemini(contents, declarations, emit=None):
     key = os.getenv('GEMINI_API_KEY')
     if not key:
@@ -199,6 +205,7 @@ def conversation_state(uid, message, conversation_id):
 
 async def run_turn(uid, authorization, message, conversation_id=None, emit=None):
     streamed_any = False
+    stage = 'setup'
     async def event(kind, data):
         nonlocal streamed_any
         if kind == 'text':
@@ -216,11 +223,13 @@ async def run_turn(uid, authorization, message, conversation_id=None, emit=None)
         http, client = await mcp_client(authorization)
         async with http:
             async with client:
+                stage = 'mcp_discovery'
                 listed = await client.list_tools()
-                declarations = [{'name': t.name, 'description': t.description or '',
-                                 'parameters': gemini_schema(t.inputSchema)} for t in listed.tools if t.name in AUTONOMOUS]
+                stage = 'tool_declarations'
+                declarations = tool_declarations(listed)
                 allowed = {x['name'] for x in declarations}
                 for _ in range(6):
+                    stage = 'model_request'
                     response = await gemini(contents, declarations, event)
                     metadata = response.get('usageMetadata', {})
                     usage['prompt_tokens'] += metadata.get('promptTokenCount', 0)
@@ -270,7 +279,9 @@ async def run_turn(uid, authorization, message, conversation_id=None, emit=None)
         if problem is not None:
             answer = problem.message
         else:
-            logger.error('Genie turn failed with exception types: %s', ', '.join(error_types(exc)))
+            logger.error('Genie turn failed at %s with exception types: %s; attribute: %s',
+                         stage, ', '.join(error_types(exc)),
+                         getattr(exc, 'name', None) if isinstance(exc, AttributeError) else None)
             answer = 'Genie is temporarily unavailable. Your cart is safe.'
     with session() as db:
         save(db, cid, 'assistant', answer, trace)
