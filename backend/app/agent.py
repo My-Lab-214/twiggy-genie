@@ -219,6 +219,7 @@ async def run_turn(uid, authorization, message, conversation_id=None, emit=None)
                     for call in calls[:4]:
                         name, args = call.get('name'), call.get('args') or {}
                         start = time.monotonic()
+                        await event('tool', {'name': name, 'status': 'pending', 'arguments': safe_args(args) if isinstance(args, dict) else {}})
                         await event('tool', {'name': name, 'status': 'running', 'arguments': safe_args(args) if isinstance(args, dict) else {}})
                         if name not in allowed or not isinstance(args, dict):
                             result = {'error': {'code': 'TOOL_FORBIDDEN', 'message': 'Use explicit confirmation controls for this action.'}}

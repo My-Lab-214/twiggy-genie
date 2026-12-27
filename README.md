@@ -21,6 +21,7 @@ Manual setup commands if needed:
 ```bash
 .venv/bin/alembic upgrade head
 .venv/bin/python -m backend.scripts.seed
+.venv/bin/python -m backend.scripts.check_gemini  # only after a free-tier key is configured
 .venv/bin/python -m pytest backend/tests -q
 npm run typecheck --prefix frontend
 npm run build --prefix frontend

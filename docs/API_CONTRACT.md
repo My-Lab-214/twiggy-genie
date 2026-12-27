@@ -25,7 +25,7 @@ All `/api` routes return JSON. Errors use `{"error":{"code":"...","message":"...
 
 `POST /api/cart` uses `operation=add` to increment, `set` to set a positive quantity, `remove` to remove, and `replace` to atomically replace the cart with one dish. Quantity is 1–20. Failed changes leave the previous cart unchanged. A cart has one restaurant. Active conversation restrictions can tighten the default profile but a model cannot raise the profile budget. A default budget change requires authenticated PATCH `/api/profile`.
 
-Search applies the authenticated city's profile restriction even if a request supplies another city. The default `open_only=true` filters closed restaurants. `max_eta` means simulated minutes, and all delivery times are simulated. Diet/allergen filters tighten the profile. `allergens` on REST search is a comma separated list. The API normalizes `peanuts`, `nuts`, `tree_nuts`, `eggs`, and `milk` to the dataset's identifiers. Unknown allergy input is rejected; a dish with unknown allergy information is excluded when an allergy is relevant.
+Search applies the authenticated city's profile restriction even if a request supplies another city. `min_rating` applies to both dish and restaurant ratings. The default `open_only=true` filters closed restaurants. `max_eta` means simulated minutes, and all delivery times are simulated. Diet/allergen filters tighten the profile. `allergens` on REST search is a comma separated list. The API normalizes `peanuts`, `nuts`, `tree_nuts`, `eggs`, and `milk` to the dataset's identifiers. Unknown allergy input is rejected; a dish with unknown allergy information is excluded when an allergy is relevant.
 
 The official MCP Python SDK exposes Streamable HTTP at exactly `/mcp`. Include the bearer header on initialization, discovery and every invocation. The eight mandatory tools are:
 
@@ -43,3 +43,5 @@ The official MCP Python SDK exposes Streamable HTTP at exactly `/mcp`. Include t
 The extra `approve_high_value` tool accepts `confirmation_id` and is required above ₹2,000. External MCP clients must obtain a fresh affirmative human action after showing the preview before calling `place_order`. A confirmation ID is an expiring single use capability, not evidence of consent. Genie cannot select `place_order` or `approve_high_value` in its autonomous tool loop. The UI sends a fresh Confirm action to `/api/genie/confirm`; high value approval uses a separate action.
 
 SSE frames have `event: tool` with name, status, sanitized arguments, summary and latency; `event: text` with actual assistant text; and `event: done` with the final response. A heartbeat prevents idle disconnection. The browser uses bearer compatible `fetch` streaming.
+
+The Orders page refreshes from persisted order state every 10 seconds and on navigation, so reconnecting or reloading does not reset simulated status.

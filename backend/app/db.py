@@ -65,7 +65,7 @@ class Dish(Base):
     price: Mapped[int] = mapped_column(Numeric(10, 2))
     prep_minutes: Mapped[int] = mapped_column(Integer)
     rating: Mapped[float] = mapped_column(Float)
-    __table_args__ = (CheckConstraint('price > 0'), CheckConstraint('spice_level BETWEEN 1 AND 5'))
+    __table_args__ = (CheckConstraint('price > 0'), CheckConstraint('spice_level BETWEEN 0 AND 5'))
 
 
 class Cart(Base):

@@ -203,7 +203,8 @@ def search(db, uid, q):
     c = db.get(Cart, uid)
     budget = min(p.budget, c.active_budget or p.budget, max_price)
     extra = sorted(set(extra) | set(c.active_allergens or []))
-    query = select(Dish, Restaurant).join(Restaurant, Dish.restaurant_id == Restaurant.id).where(Restaurant.city == city, Dish.price <= budget, Restaurant.rating >= min_rating)
+    query = select(Dish, Restaurant).join(Restaurant, Dish.restaurant_id == Restaurant.id).where(
+        Restaurant.city == city, Dish.price <= budget, Restaurant.rating >= min_rating, Dish.rating >= min_rating)
     if q.get('cuisine'):
         query = query.where(Restaurant.cuisine.ilike(f"%{q['cuisine']}%"))
     if q.get('query'):

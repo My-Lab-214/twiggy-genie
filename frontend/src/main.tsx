@@ -52,6 +52,7 @@ function App() {
   }
   useEffect(() => { void refresh(); }, [token]);
   useEffect(() => { if (page === 'orders' && token) void loadOrders(); }, [page, token]);
+  useEffect(() => { if (page !== 'orders' || !token) return; const timer = window.setInterval(() => void loadOrders(), 10000); return () => window.clearInterval(timer); }, [page, token]);
   useEffect(() => { if (page === 'chat' && token) void loadConversations(); }, [page, token]);
   async function loadOrders() { try { setOrders(await api<Order[]>('/orders')); } catch (e) { setError((e as Error).message); } }
   async function loadConversations() { try { setConversations(await api<Conversation[]>('/conversations')); } catch { /* chat works without list */ } }
@@ -84,7 +85,7 @@ function App() {
           const frame = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2);
           const type = frame.match(/^event: (.+)$/m)?.[1]; const line = frame.match(/^data: (.+)$/m)?.[1]; if (!type || !line) continue;
           const data = JSON.parse(line);
-          if (type === 'tool') setMessages(old => { const next = [...old]; const last = { ...next[next.length - 1] }; last.trace = [...(last.trace || []).filter(t => !(t.name === data.name && t.status === 'running')), data]; next[next.length - 1] = last; return next; });
+          if (type === 'tool') setMessages(old => { const next = [...old]; const last = { ...next[next.length - 1] }; last.trace = [...(last.trace || []).filter(t => !(t.name === data.name && ['pending', 'running'].includes(t.status))), data]; next[next.length - 1] = last; return next; });
           if (type === 'text') setMessages(old => { const next = [...old]; next[next.length - 1] = { ...next[next.length - 1], content: next[next.length - 1].content + data.text }; return next; });
           if (type === 'done') { setConversation(data.conversation_id); setCart(await api<Cart>('/cart')); }
         }

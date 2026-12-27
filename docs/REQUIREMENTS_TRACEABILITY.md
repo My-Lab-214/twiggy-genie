@@ -20,7 +20,7 @@ Source review date: 2026-12-25. "Code" means a path exists; it does **not** clai
 | Separate high value approval | `commerce.py:approve_high_value`; REST and MCP routes | dedicated Python test pending | Partial |
 | Genie fresh human approval and MCP placement | `main.py:genie_confirm`; `agent.py:AUTONOMOUS,mcp_call` | full UI/HTTP test pending | Coded |
 | Official MCP, eight tools, auth, Host/Origin | `mcp_server.py` | official in-memory and HTTP SDK tests coded; Python run/Inspector pending | Partial |
-| Hosted Gemini manual tool loop | `agent.py:gemini,run_turn` | live key/model call and free quota pending | Partial |
+| Hosted Gemini manual tool loop | `agent.py:gemini,run_turn`; `scripts/check_gemini.py` | live key/model call and free quota pending | Partial |
 | SSE actual text and tool trace | `agent.py:gemini,stream_turn`; `main.py:chat_stream`; `frontend/src/main.tsx` | stream integration test pending | Partial |
 | React/TypeScript/Tailwind UI | `frontend/src/main.tsx`, `style.css` | typecheck and Vite build passed; browser testing pending | Partial |
 | Simulated status/cancellation | `commerce.py:get_order,cancel` | cancellation test coded; restart test pending | Partial |

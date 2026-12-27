@@ -56,6 +56,21 @@ def test_diet_allergen_and_injection_exclusion():
             c.search(db, uid(user), {'city': 'Delhi'})
 
 
+def test_search_filters_and_pagination():
+    user = new_user(budget=1000)
+    with session() as db:
+        user_id = uid(user)
+        page = c.search(db, user_id, {'min_rating': 4.5, 'spice_min': 3, 'spice_max': 4,
+                                      'max_price': 500, 'max_eta': 100, 'limit': 5})
+        assert all(x['rating'] >= 4.5 and x['restaurant']['rating'] >= 4.5 and
+                   3 <= x['spice_level'] <= 4 and x['price'] <= 500 and x['eta_minutes'] <= 100
+                   for x in page['items'])
+        more = c.search(db, user_id, {'limit': 5, 'offset': 5})
+        first = c.search(db, user_id, {'limit': 5})
+        assert not ({x['id'] for x in first['items']} & {x['id'] for x in more['items']})
+        assert c.search(db, user_id, {'query': 'impossible nonexistent dish', 'limit': 5})['total'] == 0
+
+
 def test_real_injected_description_never_enters_menu():
     user = new_user(city='Pune')
     with session() as db:
