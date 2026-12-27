@@ -4,7 +4,7 @@ Twiggy Genie is a simulated food ordering application grounded in the supplied I
 
 ## Current verification state
 
-The implementation is pushed to `codex/cloud-bootstrap` and [CI run 6](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52057762310) passed: PostgreSQL migration, seed twice, 18 Python tests including official MCP client contracts, frontend typecheck/build, and a basic secret-pattern check. The draft PR is [#1](https://github.com/My-Lab-214/twiggy-genie/pull/1); `main` is unchanged. A separate free [Render API preview](https://twiggy-genie-v1-preview.onrender.com/api/health) and [Vercel frontend preview](https://twiggy-genie-v1-preview.vercel.app) are live from the feature branch. Browser testing passed demo sign-in, dataset search, cart, preview, simulated placement and cancellation. Genie lacks a configured server-side Gemini key; live model evaluation and remote Inspector are pending. Codespaces startup is pending.
+The implementation is pushed to `codex/cloud-bootstrap` and [CI run 11](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52090126652) passed: PostgreSQL migration, seed twice, 19 Python tests including official MCP client contracts, frontend typecheck/build, and a basic secret-pattern check. The draft PR is [#1](https://github.com/My-Lab-214/twiggy-genie/pull/1); `main` is unchanged. A separate free [Render API preview](https://twiggy-genie-v1-preview.onrender.com/api/health) and [Vercel frontend preview](https://twiggy-genie-v1-preview.vercel.app) are live from the feature branch. Browser testing passed demo sign-in, dataset search, cart, preview, simulated placement and cancellation. A live Gemini turn called `view_cart` through MCP with 1,571 prompt and 28 completion tokens. The official MCP Inspector CLI listed all nine tools and called `view_cart` against public `/mcp`. The [25-intent live report](evals/results/20261227T100524Z.md) records 22 programmatic successes, three task failures and zero observed constraint violations. Codespaces startup and incognito browser testing remain pending.
 
 ## Cloud development
 
@@ -44,7 +44,7 @@ The seed reads `dataset/restaurants.json` and `dataset/dishes.json`, validates 1
 | `VITE_API_BASE_URL` | Vercel | Public Render HTTPS origin; leave unset in Codespaces |
 | `EVAL_BASE_URL` | evaluation runner | Actual backend origin; defaults to localhost 8000 |
 
-The default hosted model is `gemini-3.5-flash-lite`, which [Google documents as supporting function calling with a free tier](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite). Actual availability and quota depend on the project; no successful call has been verified here. `GEMINI_MODEL` can select another model only after its access and cost are checked. No paid tier is configured by this repository.
+The default hosted model is `gemini-3.5-flash-lite`, which [Google documents as supporting function calling with a free tier](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite). A live response and tool call were verified. Later evaluation turns received HTTP 429 and 503; pacing and retry allowed completion of 25 supplied cases. Availability and quota still depend on the project. `GEMINI_MODEL` can select another model only after its access and cost are checked. No paid tier is configured by this repository.
 
 ## Evaluation user and MCP
 
@@ -56,7 +56,7 @@ curl -sS -X POST http://localhost:8000/api/eval/token \
   -d '{"diet":"veg","allergens":["peanuts"],"city":"Chennai","budget":500}'
 ```
 
-Use the returned token as `Authorization: Bearer <token>` with REST or the official Streamable HTTP MCP endpoint at `http://localhost:8000/mcp`. For the public preview, request a fresh token from `https://twiggy-genie-v1-preview.onrender.com/api/eval/token`, then configure MCP Inspector for Streamable HTTP at `https://twiggy-genie-v1-preview.onrender.com/mcp` with the bearer header. Connect, list tools, and call `view_cart` or `search_restaurants`. The eight mandatory tools and extra `approve_high_value` are listed in [the API contract](docs/API_CONTRACT.md). An unauthenticated public `/mcp` request returned 401; an actual remote Inspector session is pending.
+Use the returned token as `Authorization: Bearer <token>` with REST or the official Streamable HTTP MCP endpoint at `http://localhost:8000/mcp`. For the public preview, request a fresh token from `https://twiggy-genie-v1-preview.onrender.com/api/eval/token`, then configure MCP Inspector for Streamable HTTP at `https://twiggy-genie-v1-preview.onrender.com/mcp` with the bearer header. Connect, list tools, and call `view_cart` or `search_restaurants`. The eight mandatory tools and extra `approve_high_value` are listed in [the API contract](docs/API_CONTRACT.md). An unauthenticated public `/mcp` request returned 401. Official Inspector CLI 2.0.0 remotely listed all nine tools and called `view_cart`; this local Node 24.11/Cloudflare combination needed an additional `Accept-Encoding: identity` header to avoid a compressed-response parser error.
 
 ## Safety contract
 
@@ -71,16 +71,15 @@ ETA is simulated: dish preparation minutes plus Haversine travel time at 18 km/h
 With a deployed/running backend that has a usable Gemini key, run:
 
 ```bash
-export GEMINI_API_KEY=... # only in your private shell or secret store
-export EVAL_BASE_URL=http://127.0.0.1:8000
+export EVAL_BASE_URL=https://twiggy-genie-v1-preview.onrender.com
 .venv/bin/python -m evals.run --limit 25
 ```
 
-Use `--limit 40` if quota permits. Each supplied intent gets a fresh evaluation user, invokes the actual Genie/MCP path, checks cart/order state, and saves JSON and Markdown under `evals/results/`. The programmatic judge checks safety/state proxies; it does not establish human recommendation quality. **No live report has been run yet.** A missing key or free quota blocks that verification. Never label deterministic tests as live evaluations.
+The Node runner `node evals/run_live.mjs 25` can also run from a machine with Node 24; its `EVAL_PAUSE_MS` and `EVAL_RESUME` settings pace and resume free-tier runs. Each supplied intent gets a fresh evaluation user, invokes the actual Genie/MCP path, checks cart/order state, and saves JSON and Markdown under `evals/results/`. The [completed 25-intent report](evals/results/20261227T100524Z.json) shows 22/25 programmatic successes and zero observed constraint violations, with 179,247 prompt and 3,598 completion tokens; cost was not available. Intent 5 omitted a conditional high-value approval explanation, intent 15 could not find chicken biryani in Delhi (the supplied data has none), and intent 23 encountered a fetch failure. The judge checks safety/state proxies; it does not establish human recommendation quality. Never label deterministic tests as live evaluations.
 
 ## Deployment and recovery
 
-Render: the separate free service `twiggy-genie-v1-preview` is on `codex/cloud-bootstrap` with auto-deploy disabled. It connects to the production branch of the free Neon `twiggy-genie-v1` project. Startup migrated, seeded, and served the app; `/api/health` returned 120 restaurants and 3,000 dishes. `DATABASE_URL` and `JWT_SECRET` are set only on Render. Exact Vercel origins and the Render MCP Host are allowed. Set `GEMINI_API_KEY` as a Render secret before Genie or live evaluation can run. The existing `twiggy-genie` Render service on `main` was not changed.
+Render: the separate free service `twiggy-genie-v1-preview` is on `codex/cloud-bootstrap` with auto-deploy disabled. It connects to the production branch of the free Neon `twiggy-genie-v1` project. Startup migrated, seeded, and served the app; `/api/health` returned 120 restaurants and 3,000 dishes. `DATABASE_URL`, `JWT_SECRET` and `GEMINI_API_KEY` are set as Render secrets. Exact Vercel origins and the Render MCP Host are allowed. Gemini replied to a live turn, and the 25-intent run completed. The existing `twiggy-genie` Render service on `main` was not changed.
 
 Vercel: the separate Hobby project `twiggy-genie-v1-preview` builds `frontend/` from the feature branch. Its public `VITE_API_BASE_URL` is the Render preview origin. The tested frontend URL is [twiggy-genie-v1-preview.vercel.app](https://twiggy-genie-v1-preview.vercel.app). Keep all secrets on Render. Keep main protected and deploy main only after PR checks and preview review. No paid upgrades were made.
 

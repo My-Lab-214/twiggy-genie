@@ -5,8 +5,11 @@ import { performance } from 'node:perf_hooks';
 
 const base = (process.env.EVAL_BASE_URL || 'https://twiggy-genie-v1-preview.onrender.com').replace(/\/$/, '');
 const limit = Number(process.argv[2] || 25);
+const pauseMs = Number(process.env.EVAL_PAUSE_MS || 20_000);
 const cases = JSON.parse(await fs.readFile('dataset/intents.json', 'utf8')).slice(0, limit);
 if (!Number.isInteger(limit) || limit < 1 || limit > 40 || cases.length !== limit) throw Error('Choose 1–40 supplied intents');
+if (!Number.isInteger(pauseMs) || pauseMs < 0 || pauseMs > 120_000) throw Error('EVAL_PAUSE_MS must be 0–120000');
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function request(method, path, token, body) {
   const response = await fetch(base + path, {
@@ -75,11 +78,24 @@ async function runCase(item) {
   };
 }
 
-const results = [];
+let results = [];
+if (process.env.EVAL_RESUME) {
+  const prior = JSON.parse(await fs.readFile(process.env.EVAL_RESUME, 'utf8'));
+  if (prior.base_url !== base || prior.requested_count !== limit) throw Error('Resume report does not match this run');
+  results = prior.results;
+  if (results.at(-1)?.task_failures?.includes('provider_unavailable')) results = results.slice(0, -1);
+  if (results.some((result, index) => result.id !== cases[index].id)) throw Error('Resume report has different intent order');
+  console.log(`resuming after ${results.length} completed intents`);
+}
 let stoppedReason = null;
-for (const item of cases) {
+for (const item of cases.slice(results.length)) {
   try {
-    const result = await runCase(item);
+    let result = await runCase(item);
+    if (result.task_failures.includes('provider_unavailable')) {
+      console.log(`intent ${item.id}: provider unavailable; retrying once after 90 seconds`);
+      await pause(90_000);
+      result = await runCase(item);
+    }
     results.push(result);
     console.log(`intent ${item.id}: ${result.success ? 'ok' : 'failed'}${result.task_failures.length ? ` (${result.task_failures.join(', ')})` : ''}`);
     if (result.task_failures.includes('provider_unavailable')) {
@@ -90,6 +106,7 @@ for (const item of cases) {
     results.push({ id: item.id, success: false, task_failures: ['runtime_error'], constraint_violations: [], error: error.message });
     console.log(`intent ${item.id}: failed (${error.message})`);
   }
+  if (item !== cases.at(-1)) await pause(pauseMs);
 }
 
 const sha = {};

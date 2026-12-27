@@ -101,6 +101,7 @@ async def main():
     if len(cases) < 25:
         raise SystemExit('At least 25 supplied intents are required')
     results = []
+    stopped_reason = None
     async with httpx2.AsyncClient(base_url=args.base_url, timeout=120) as http:
         for case in cases:
             try:
@@ -110,14 +111,19 @@ async def main():
                           'constraint_violations': [], 'error': str(exc)}
             results.append(result)
             print(f"intent {case['id']}: {'ok' if result['success'] else 'failed'}")
+            if 'provider_unavailable' in result.get('task_failures', []):
+                stopped_reason = f"Provider unavailable on intent {case['id']}: {result['assistant_message']}"
+                break
     report = {'timestamp': datetime.now(timezone.utc).isoformat(), 'model': os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
               'provider': 'Gemini', 'base_url': args.base_url,
               'dataset_sha256': {name: hashlib.sha256((ROOT / 'dataset' / name).read_bytes()).hexdigest()
                                  for name in ('restaurants.json', 'dishes.json', 'intents.json')},
-              'case_count': len(results), 'task_success_count': sum(x['success'] for x in results),
+              'requested_count': args.limit, 'case_count': len(results),
+              'task_success_count': sum(x['success'] for x in results),
+              'constraint_violation_count': sum(len(x.get('constraint_violations', [])) for x in results),
               'token_usage': {'prompt_tokens': sum(x.get('usage', {}).get('prompt_tokens', 0) for x in results),
                               'completion_tokens': sum(x.get('usage', {}).get('completion_tokens', 0) for x in results)},
-              'cost': None,
+              'cost': None, 'stopped_reason': stopped_reason,
               'note': 'Success is a programmatic safety/state proxy. Clarification and high-value wording use shallow text checks; recommendation quality needs human review.',
               'results': results}
     directory = ROOT / 'evals/results'

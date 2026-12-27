@@ -1,6 +1,6 @@
 # Twiggy Genie walkthrough in plain English
 
-This guide explains the implemented Python path. PostgreSQL migration, repeatable seed and 18 Python tests passed in GitHub Actions. A public feature-branch preview passed the browser ordering flow. A real model call and remote MCP Inspector are pending.
+This guide explains the implemented Python path. PostgreSQL migration, repeatable seed and 19 Python tests passed in GitHub Actions. A public feature-branch preview passed the browser ordering flow. A real Gemini turn called MCP `view_cart`, and the official Inspector CLI remotely listed tools and called `view_cart`. The first 25 live supplied intents scored 22 programmatic successes, with three task failures and zero observed constraint violations; recommendation quality still needs human review.
 
 ## What happens when someone orders
 
@@ -42,7 +42,7 @@ This guide explains the implemented Python path. PostgreSQL migration, repeatabl
 | `backend/app/agent.py` | Gemini streaming and manual tool dispatch | Prevents autonomous placement and bounds calls |
 | `backend/app/main.py` | REST, SSE, auth dependency, CORS, MCP mount | Route ownership and error shape |
 | `frontend/src/main.tsx` | Browser forms, chat, cart and approval | Fresh explicit human action |
-| `evals/run.py` | Live supplied-intent run | Measures actual state, records failures honestly |
+| `evals/run.py`, `evals/run_live.mjs` | Live supplied-intent run | Measures actual state, records failures honestly |
 | `backend/tests/` | PostgreSQL and SDK tests | Regression checks once CI can run |
 
 ## Interview questions and code-grounded answers
