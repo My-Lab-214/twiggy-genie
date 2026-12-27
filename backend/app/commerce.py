@@ -200,8 +200,8 @@ def search(db, uid, q):
     except (TypeError, ValueError):
         raise Problem('INVALID_RATING', 'Rating must be 0–5')
     demand(0 <= min_rating <= 5, 'INVALID_RATING', 'Rating must be 0–5')
-    spice_min = integer(q.get('spice_min', 1), 1, 5, 'spice_min')
-    spice_max = integer(q.get('spice_max', 5), 1, 5, 'spice_max')
+    spice_min = integer(q.get('spice_min', 0), 0, 5, 'spice_min')
+    spice_max = integer(q.get('spice_max', 5), 0, 5, 'spice_max')
     c = db.get(Cart, uid)
     budget = min(p.budget, c.active_budget or p.budget, max_price)
     extra = sorted(set(extra) | set(c.active_allergens or []))

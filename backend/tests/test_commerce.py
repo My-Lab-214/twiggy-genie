@@ -78,6 +78,8 @@ def test_search_filters_and_pagination():
         first = c.search(db, user_id, {'limit': 5})
         assert not ({x['id'] for x in first['items']} & {x['id'] for x in more['items']})
         assert c.search(db, user_id, {'query': 'impossible nonexistent dish', 'limit': 5})['total'] == 0
+        mild = c.search(db, user_id, {'spice_min': 0, 'spice_max': 0, 'open_only': False, 'limit': 5})
+        assert mild['total'] > 0 and all(item['spice_level'] == 0 for item in mild['items'])
 
 
 def test_real_injected_description_never_enters_menu():

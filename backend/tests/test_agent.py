@@ -21,3 +21,10 @@ def test_provider_error_survives_transport_exception_group():
     wrapped = ExceptionGroup('transport', [RuntimeError('client exit'), ExceptionGroup('provider', [problem])])
     assert agent.nested_problem(wrapped) is problem
     assert agent.error_types(wrapped) == ['RuntimeError', 'Problem']
+
+
+def test_preview_token_is_not_sent_back_to_model_or_trace():
+    preview = {'confirmation_id': 'test-confirmation', 'total': 231, 'high_value': False}
+    assert agent.model_tool_result('preview_order', preview) == {'total': 231, 'high_value': False}
+    assert agent.tool_summary('preview_order', preview) == 'Preview ready: ₹231'
+    assert agent.tool_summary('add_to_cart', {'total': 231}) == 'Cart total ₹231'
