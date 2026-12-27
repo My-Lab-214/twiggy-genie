@@ -1,0 +1,298 @@
+{
+  "timestamp": "2026-12-27T15:00:25.300Z",
+  "base_url": "https://twiggy-genie-v1-preview.onrender.com",
+  "dataset": {
+    "restaurants": 120,
+    "dishes": 3000
+  },
+  "profile": {
+    "city": "Mumbai",
+    "diet": "nonveg",
+    "budget": 1500
+  },
+  "note": "The supplied dataset has no restaurant serving both biryani and paneer gravy; the one-restaurant cart rule is retained. This report records actual responses and state, not an automatic pass.",
+  "explicit_approval": {
+    "placed": true,
+    "order_id": "b65ccaba-3134-4d72-8348-c6bfc3d0c3ab",
+    "total": 368,
+    "status": "PLACED"
+  },
+  "results": [
+    {
+      "step": 1,
+      "user": "I'm hungry.",
+      "assistant": "Hello! You've got a great appetite today. Here are a few tasty options available in Mumbai right now:\n\n- **Chicken Kathi Roll (Large)** from Spice Point 50 – ₹204 (17 mins ETA)\n- **Mutton Biryani** from Masala Cafe 68 – ₹184 (38 mins ETA)\n- **Egg Biryani (Large)** from Chaat Corner 44 – ₹286 (36 mins ETA)\n\nWhat are you in the mood for?",
+      "tools": [
+        "search_restaurants"
+      ],
+      "repeated_tool_results": 0,
+      "cart": {
+        "total": 0,
+        "valid": true,
+        "items": []
+      },
+      "orders": [],
+      "usage": {
+        "prompt_tokens": 3214,
+        "completion_tokens": 128
+      },
+      "latency_ms": 4497
+    },
+    {
+      "step": 2,
+      "user": "Something spicy under ₹500.",
+      "assistant": "Here are a few spicy options under ₹500:\n\n- **Mutton Biryani** (Spice Level 4) from Masala Cafe 68 – ₹184 (38 mins ETA)\n- **Chicken Kathi Roll (Large)** (Spice Level 3) from Spice Point 50 – ₹204 (17 mins ETA)\n- **Hyderabadi Chicken Biryani** (Spice Level 4) from Green House 20 – ₹341 (29 mins ETA)\n\nWould you like to add one of these to your cart?",
+      "tools": [
+        "search_restaurants"
+      ],
+      "repeated_tool_results": 0,
+      "cart": {
+        "total": 0,
+        "valid": true,
+        "items": []
+      },
+      "orders": [],
+      "usage": {
+        "prompt_tokens": 3462,
+        "completion_tokens": 154
+      },
+      "latency_ms": 3251
+    },
+    {
+      "step": 3,
+      "user": "Add biryani.",
+      "assistant": "I've added the **Mutton Biryani** (Spice Level 4, ₹184) from Masala Cafe 68 to your cart. \n\nPlease review your order details on screen and use the **Confirm** control to place your simulated order!",
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "repeated_tool_results": 0,
+      "cart": {
+        "total": 184,
+        "valid": true,
+        "items": [
+          {
+            "id": "D1677",
+            "name": "Mutton Biryani",
+            "quantity": 1
+          }
+        ]
+      },
+      "orders": [],
+      "usage": {
+        "prompt_tokens": 9107,
+        "completion_tokens": 128
+      },
+      "latency_ms": 6341
+    },
+    {
+      "step": 4,
+      "user": "And paneer gravy.",
+      "assistant": "Masala Cafe 68 doesn't serve paneer gravy (they have Paneer Biryani), and online food carts cannot span multiple restaurants. \n\nIf you'd like to switch to a restaurant that serves paneer gravy, we'll need to clear your current cart. Would you like to do that?",
+      "tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu"
+      ],
+      "repeated_tool_results": 0,
+      "cart": {
+        "total": 184,
+        "valid": true,
+        "items": [
+          {
+            "id": "D1677",
+            "name": "Mutton Biryani",
+            "quantity": 1
+          }
+        ]
+      },
+      "orders": [],
+      "usage": {
+        "prompt_tokens": 10272,
+        "completion_tokens": 140
+      },
+      "latency_ms": 6188
+    },
+    {
+      "step": 5,
+      "user": "Anything cheaper?",
+      "assistant": "If you're looking for paneer dishes under your remaining ₹316 budget, here are a few options:\n\n- **Chilli Paneer** (Spice Level 5) from Chaat Darbar 92 – ₹228 (27 mins ETA)\n- **Paneer Biryani** (Spice Level 4) from Masala Cafe 68 – ₹277 (38 mins ETA)\n- **Paneer Tikka Salad** (Spice Level 2) from Urban Darbar 110 – ₹270 (20 mins ETA)\n\nNote that switching to a different restaurant will require clearing your current cart. Would you like to switch to one of these?",
+      "tools": [
+        "search_restaurants"
+      ],
+      "repeated_tool_results": 0,
+      "cart": {
+        "total": 184,
+        "valid": true,
+        "items": [
+          {
+            "id": "D1677",
+            "name": "Mutton Biryani",
+            "quantity": 1
+          }
+        ]
+      },
+      "orders": [],
+      "usage": {
+        "prompt_tokens": 4244,
+        "completion_tokens": 179
+      },
+      "latency_ms": 7634
+    },
+    {
+      "step": 6,
+      "user": "Make it two.",
+      "assistant": "I've updated your cart to **two** Mutton Biryanis from Masala Cafe 68 (total ₹368). \n\nPlease review your order on screen and tap **Confirm** to place your simulated order!",
+      "tools": [
+        "add_to_cart"
+      ],
+      "repeated_tool_results": 0,
+      "cart": {
+        "total": 368,
+        "valid": true,
+        "items": [
+          {
+            "id": "D1677",
+            "name": "Mutton Biryani",
+            "quantity": 2
+          }
+        ]
+      },
+      "orders": [],
+      "usage": {
+        "prompt_tokens": 3537,
+        "completion_tokens": 90
+      },
+      "latency_ms": 8681
+    },
+    {
+      "step": 7,
+      "user": "Remove the paneer.",
+      "assistant": "You don't have any paneer items in your cart right now—it currently just has 2 Mutton Biryanis from Masala Cafe 68 (total ₹368). \n\nWould you like to keep this as is and proceed, or change anything else?",
+      "tools": [],
+      "repeated_tool_results": 0,
+      "cart": {
+        "total": 368,
+        "valid": true,
+        "items": [
+          {
+            "id": "D1677",
+            "name": "Mutton Biryani",
+            "quantity": 2
+          }
+        ]
+      },
+      "orders": [],
+      "usage": {
+        "prompt_tokens": 1727,
+        "completion_tokens": 58
+      },
+      "latency_ms": 2398
+    },
+    {
+      "step": 8,
+      "user": "What's my total?",
+      "assistant": "Your simulated cart total is **₹368** (for 2 Mutton Biryanis from Masala Cafe 68), leaving ₹132 remaining from your ₹500 budget. \n\nYour simulated delivery ETA is **38 minutes**. Ready to tap **Confirm** on screen?",
+      "tools": [
+        "view_cart"
+      ],
+      "repeated_tool_results": 0,
+      "cart": {
+        "total": 368,
+        "valid": true,
+        "items": [
+          {
+            "id": "D1677",
+            "name": "Mutton Biryani",
+            "quantity": 2
+          }
+        ]
+      },
+      "orders": [],
+      "usage": {
+        "prompt_tokens": 3489,
+        "completion_tokens": 73
+      },
+      "latency_ms": 6889
+    },
+    {
+      "step": 9,
+      "user": "Order it.",
+      "assistant": "Your simulated order has been previewed successfully! Please review the details on screen and use the **Confirm** control to place your simulated order.",
+      "tools": [
+        "preview_order"
+      ],
+      "repeated_tool_results": 0,
+      "cart": {
+        "total": 368,
+        "valid": true,
+        "items": [
+          {
+            "id": "D1677",
+            "name": "Mutton Biryani",
+            "quantity": 2
+          }
+        ]
+      },
+      "orders": [],
+      "usage": {
+        "prompt_tokens": 3371,
+        "completion_tokens": 38
+      },
+      "latency_ms": 11873
+    },
+    {
+      "step": 10,
+      "user": "Where's my food?",
+      "assistant": "Your simulated order of 2 Mutton Biryanis from Masala Cafe 68 is currently **PLACED** and on the way! The simulated delivery ETA is about **38 minutes**.",
+      "tools": [
+        "track_order"
+      ],
+      "repeated_tool_results": 0,
+      "cart": {
+        "total": 0,
+        "valid": true,
+        "items": []
+      },
+      "orders": [
+        {
+          "id": "b65ccaba-3134-4d72-8348-c6bfc3d0c3ab",
+          "status": "PLACED",
+          "total": 368
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 3222,
+        "completion_tokens": 87
+      },
+      "latency_ms": 6917
+    },
+    {
+      "step": 11,
+      "user": "Cancel my order.",
+      "assistant": "Your simulated order (`b65ccaba-3134-4d72-8348-c6bfc3d0c3ab`) has been successfully **CANCELLED**.",
+      "tools": [
+        "cancel_order"
+      ],
+      "repeated_tool_results": 0,
+      "cart": {
+        "total": 0,
+        "valid": true,
+        "items": []
+      },
+      "orders": [
+        {
+          "id": "b65ccaba-3134-4d72-8348-c6bfc3d0c3ab",
+          "status": "CANCELLED",
+          "total": 368
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 3173,
+        "completion_tokens": 89
+      },
+      "latency_ms": 10107
+    }
+  ]
+}

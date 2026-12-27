@@ -1,6 +1,6 @@
 # Twiggy Genie walkthrough in plain English
 
-This guide explains the implemented Python path. PostgreSQL migration, repeatable seed and Python tests passed in GitHub Actions. A public feature-branch preview passed configurable demo setup, automatic paginated food discovery, chat-to-checkout and simulated ordering. A real Gemini turn called MCP `view_cart`, and the official Inspector CLI remotely listed tools and called `view_cart`. The first 25 live supplied intents on an older commit scored 22 programmatic successes, with three task failures and zero observed constraint violations; recommendation quality still needs human review.
+This guide explains the implemented Python path. PostgreSQL migration, repeatable seed and 24 Python tests passed in [CI run 21](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52130678500). The public feature-branch preview passed configurable demo setup, paginated food discovery, chat-to-checkout and simulated ordering. A real Gemini turn called MCP `view_cart`, and the official Inspector CLI remotely listed tools and called `view_cart`. Later complete 25-intent runs scored [24/25](../evals/results/20261227T120627Z.md) and [21/25](../evals/results/20261227T151626Z.md), each with zero observed constraint violations. The latter failures drove search, order-guidance and ambiguity fixes; no complete live rerun was made on the final commit before submission. Recommendation quality still needs human review.
 
 ## What happens when someone orders
 
@@ -91,4 +91,4 @@ This guide explains the implemented Python path. PostgreSQL migration, repeatabl
 42. **When can cancellation happen?** Only in PLACED or ACCEPTED (`cancel`).
 43. **What is streamed to the UI?** Gemini text, tool progress and a final event (`chat_stream`).
 44. **What does the evaluation runner judge?** Actual cart/order safety and tool traces for at least 25 supplied intents.
-45. **What remains unverified?** Codespaces startup, incognito/mobile browser behavior, and broader human review of recommendations (`REQUIREMENTS_TRACEABILITY.md`).
+45. **What remains unverified?** Codespaces one-command startup, a separate incognito browser session, and broader human review of recommendations. A narrow mobile viewport was checked in the public preview (`REQUIREMENTS_TRACEABILITY.md`).
