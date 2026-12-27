@@ -3,3 +3,9 @@ node_modules/
 *.db
 *.db-*
 evals/results/
+frontend/dist/
+.venv/
+__pycache__/
+.pytest_cache/
+.env.*
+!.env.example
