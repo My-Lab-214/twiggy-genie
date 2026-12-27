@@ -45,8 +45,11 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - run: python -m pip install -r backend/requirements.txt
       - run: python -m pip check
+      - run: python -m compileall -q backend evals
       - run: alembic upgrade head
       - run: python -m backend.scripts.seed
+      - name: Verify seed is repeatable
+        run: python -m backend.scripts.seed
       - run: python -m pytest backend/tests -q
   frontend:
     runs-on: ubuntu-latest

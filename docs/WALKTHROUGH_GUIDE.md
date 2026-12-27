@@ -1,6 +1,6 @@
 # Twiggy Genie walkthrough in plain English
 
-This guide explains the implemented Python path. Source code exists, but PostgreSQL CI, a real model call, remote MCP Inspector and public deployment are pending.
+This guide explains the implemented Python path. PostgreSQL migration, seed and 18 Python tests passed in GitHub Actions. A real model call, remote MCP Inspector and public deployment are pending.
 
 ## What happens when someone orders
 

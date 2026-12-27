@@ -4,7 +4,7 @@ Twiggy Genie is a simulated food ordering application grounded in the supplied I
 
 ## Current verification state
 
-The Python implementation is committed locally on `codex/cloud-bootstrap`, but it has **not passed PostgreSQL CI or been deployed**. This environment has no runnable Python, PostgreSQL, or Codespace. A GitHub push was blocked by automatic approval review, so the draft PR still needs updating. The React build and TypeScript typecheck passed locally; the 14 legacy Node tests also passed but do not verify this Python path. No live Gemini evaluation, remote MCP Inspector result, public URL, or browser end to end result is claimed.
+The implementation is pushed to `codex/cloud-bootstrap` and [CI run 4](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52055274830) passed: PostgreSQL migration and seed, 18 Python tests including official MCP client contracts, frontend typecheck and build, and a basic secret-pattern check. The draft PR is [#1](https://github.com/My-Lab-214/twiggy-genie/pull/1); `main` is unchanged. This local machine has no runnable Python, PostgreSQL, or Codespace, so Codespaces startup has not been tried here. No live Gemini evaluation, remote MCP Inspector result, Render/Vercel/Neon deployment, public URL, or browser end-to-end result is claimed.
 
 ## Cloud development
 

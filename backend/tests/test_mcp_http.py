@@ -30,6 +30,11 @@ def test_http_transport_auth_and_discovery():
                 else:
                     raise AssertionError('ASGI health check timed out')
                 assert (await http.post(base + '/mcp', json={})).status_code == 401
+                assert (await http.get(base + '/mcp')).status_code == 401
+                invalid = await http.post(base + '/api/eval/token', json={
+                    'diet': 'veg', 'allergens': [], 'city': 'Bengaluru', 'budget': 500,
+                    'user_id': 'another-user'})
+                assert invalid.status_code == 422
                 token_response = await http.post(base + '/api/eval/token', json={
                     'diet': 'veg', 'allergens': [], 'city': 'Bengaluru', 'budget': 500})
                 assert token_response.status_code == 200

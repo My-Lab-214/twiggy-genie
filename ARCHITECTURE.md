@@ -38,4 +38,4 @@ erDiagram
 
 `frontend/src/main.tsx` provides sign-in, sign-up, profile, chat, search, live cart, explicit review/approval, orders and MCP guide. The review button requests a preview. A new Confirm click calls `/api/genie/confirm`, which records approval in backend state and invokes the MCP place tool through the SDK client. For an order over ₹2,000, a separate high value approval must happen first. Orders and ETA are clearly simulated.
 
-Known unverified areas: no PostgreSQL/official MCP client CI result yet, no Gemini live call, no remote Inspector result, no public deployment, and no incognito browser verification. The per-process evaluation creation rate limit does not coordinate across multiple workers. See traceability for each requirement.
+PostgreSQL migration, seed, and official MCP client contracts passed in [CI run 4](https://github.com/My-Lab-214/twiggy-genie/actions/runs/52055274830). Known unverified areas: no Gemini live call, remote Inspector result, public deployment, or incognito browser verification. The per-process evaluation creation rate limit does not coordinate across multiple workers. See traceability for each requirement.

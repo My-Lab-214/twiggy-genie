@@ -1,8 +1,11 @@
 """PostgreSQL integration tests run after Alembic and seed in CI."""
 import uuid
+import os
+from types import SimpleNamespace
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor
 import pytest
+import jwt
 from sqlalchemy import select
 from backend.app import commerce as c
 from backend.app.db import Cart, Confirmation, Order, Restaurant, session
@@ -44,6 +47,12 @@ def test_dataset_and_auth():
             c.login(db, user['user']['email'], 'wrong')
         with pytest.raises(c.Problem):
             c.token_user(db, 'Bearer bad')
+        expired = jwt.encode({'sub': uid(user), 'iat': datetime.now(timezone.utc) - timedelta(days=2),
+                              'exp': datetime.now(timezone.utc) - timedelta(days=1)},
+                             os.environ['JWT_SECRET'], algorithm='HS256')
+        with pytest.raises(c.Problem) as error:
+            c.token_user(db, 'Bearer ' + expired)
+        assert error.value.code == 'UNAUTHORIZED'
 
 
 def test_diet_allergen_and_injection_exclusion():
@@ -143,6 +152,10 @@ def test_hours_and_eta():
         assert c.is_open(r, datetime(2026, 12, 25, 6, 30, tzinfo=timezone.utc))
         assert not c.is_open(r, datetime(2026, 12, 25, 0, 30, tzinfo=timezone.utc))
         assert c.haversine(r.lat, r.lng, r.lat, r.lng) == 0
+        overnight = SimpleNamespace(is_open=True, open_hours='22:00-02:00')
+        assert c.is_open(overnight, datetime(2026, 12, 25, 18, 0, tzinfo=timezone.utc))
+        assert c.is_open(overnight, datetime(2026, 12, 25, 19, 45, tzinfo=timezone.utc))
+        assert not c.is_open(overnight, datetime(2026, 12, 25, 3, 0, tzinfo=timezone.utc))
 
 
 def test_order_cancel_and_isolation():
