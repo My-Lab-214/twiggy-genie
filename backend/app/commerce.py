@@ -186,21 +186,29 @@ def dish_public(d, r, p):
 
 
 QUERY_ALIASES = {'biriyani': 'biryani', 'biriani': 'biryani', 'briyani': 'biryani',
-                 'biryanii': 'biryani', 'panir': 'paneer',
+                 'biryanii': 'biryani', 'biryanis': 'biryani', 'panir': 'paneer',
                  'panneer': 'paneer', 'chiken': 'chicken', 'chkn': 'chicken',
                  'chilli': 'chilli', 'chilly': 'chilli', 'dosai': 'dosa',
                  'dhosai': 'dosa'}
 QUERY_FILLER = {'a', 'an', 'the', 'some', 'something', 'please', 'want', 'need',
                 'me', 'get', 'find', 'order', 'dish', 'food', 'veg', 'vegetarian',
                 'nonveg', 'spicy', 'hot', 'kaaram', 'karam', 'cheap', 'cheaper',
-                'under', 'below', 'within', 'venum', 'konjam', 'saapadu', 'sapadu'}
+                'under', 'below', 'within', 'venum', 'konjam', 'saapadu', 'sapadu',
+                'i', 'im', 'am', 'my', 'for', 'from', 'in', 'to', 'that', 'this',
+                'one', 'it', 'and', 'with', 'without', 'no', 'any', 'whatever',
+                'light', 'heavy', 'nice', 'hungry', 'arrives', 'arrive', 'minutes',
+                'minute', 'mins', 'peanut', 'peanuts', 'allergy', 'jain',
+                'lunch', 'dinner', 'breakfast', 'snack', 'snacks',
+                'office', 'people', 'everyone', 'all',
+                'bengaluru', 'mumbai', 'chennai', 'delhi', 'pune', 'hyderabad'}
 
 
 def normalize_food_query(raw):
     """Normalize common food spelling while keeping all actual results dataset-grounded."""
     cleaned = re.sub(r'\b(?:under|below|within)\s*(?:₹|rs\.?)?\s*\d+\b', ' ', str(raw or '').lower())
     words = re.findall(r'[a-z0-9]+', cleaned)
-    words = [QUERY_ALIASES.get(word, word) for word in words if word not in QUERY_FILLER]
+    words = [QUERY_ALIASES.get(word, word) for word in words
+             if word not in QUERY_FILLER and not word.isdigit()]
     if words == ['paneer', 'gravy'] or words == ['paneer', 'curry']:
         return ['paneer butter masala', 'kadai paneer']
     return [' '.join(words)] if words else []

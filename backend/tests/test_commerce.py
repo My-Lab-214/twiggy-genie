@@ -86,6 +86,10 @@ def test_search_filters_and_pagination():
         typo = c.search(db, user_id, {'query': 'biriyani', 'open_only': False})
         assert biryani['total'] > 0 and [x['id'] for x in typo['items']] == [x['id'] for x in biryani['items']]
         assert c.normalize_food_query('paneer gravy') == ['paneer butter masala', 'kadai paneer']
+        assert c.normalize_food_query('get me a light jain lunch') == []
+        assert c.normalize_food_query('order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian') == []
+        assert c.normalize_food_query('chicken biryani in Delhi') == ['chicken biryani']
+        assert c.normalize_food_query('order 10 paneer biryanis for the office') == ['paneer biryani']
         informal = c.search(db, uid(mumbai_user), {'query': 'spicy biriyani under ₹500', 'open_only': False})
         assert informal['total'] > 0
         assert all('biryani' in x['name'].lower() and x['spice_level'] >= 3 and x['price'] <= 500
