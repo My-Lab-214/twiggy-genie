@@ -1,10 +1,11 @@
 """Database-grounded commerce rules shared by REST, MCP and Genie."""
 import math
+import re
 import secrets
 import uuid
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
@@ -184,23 +185,50 @@ def dish_public(d, r, p):
             'restaurant': {'id': r.id, 'name': r.name, 'city': r.city, 'cuisine': r.cuisine, 'rating': r.rating}}
 
 
+QUERY_ALIASES = {'biriyani': 'biryani', 'biriani': 'biryani', 'briyani': 'biryani',
+                 'biryanii': 'biryani', 'panir': 'paneer',
+                 'panneer': 'paneer', 'chiken': 'chicken', 'chkn': 'chicken',
+                 'chilli': 'chilli', 'chilly': 'chilli', 'dosai': 'dosa',
+                 'dhosai': 'dosa'}
+QUERY_FILLER = {'a', 'an', 'the', 'some', 'something', 'please', 'want', 'need',
+                'me', 'get', 'find', 'order', 'dish', 'food', 'veg', 'vegetarian',
+                'nonveg', 'spicy', 'hot', 'kaaram', 'karam', 'cheap', 'cheaper',
+                'under', 'below', 'within', 'venum', 'konjam', 'saapadu', 'sapadu'}
+
+
+def normalize_food_query(raw):
+    """Normalize common food spelling while keeping all actual results dataset-grounded."""
+    cleaned = re.sub(r'\b(?:under|below|within)\s*(?:₹|rs\.?)?\s*\d+\b', ' ', str(raw or '').lower())
+    words = re.findall(r'[a-z0-9]+', cleaned)
+    words = [QUERY_ALIASES.get(word, word) for word in words if word not in QUERY_FILLER]
+    if words == ['paneer', 'gravy'] or words == ['paneer', 'curry']:
+        return ['paneer butter masala', 'kadai paneer']
+    return [' '.join(words)] if words else []
+
+
 def search(db, uid, q):
     p = get_profile(db, uid)
     city = q.get('city') or p.city
     demand(city == p.city, 'CITY_RESTRICTED', 'Search is restricted to your delivery city')
+    raw_query = str(q.get('query') or '').lower()
     requested_diet = q.get('diet')
+    if requested_diet is None and re.search(r'\b(?:veg|vegetarian|jain)\b', raw_query) and not re.search(r'\bnon[ -]?veg\b', raw_query):
+        requested_diet = 'jain' if re.search(r'\bjain\b', raw_query) else 'veg'
     demand(requested_diet is None or requested_diet in DIETS, 'INVALID_DIET', 'Invalid diet')
     extra = normalize_allergens(q.get('allergens', []))
     limit = integer(q.get('limit', 12), 1, 50, 'limit')
     offset = integer(q.get('offset', 0), 0, 10000, 'offset')
-    max_price = integer(q['max_price'], 1, 100000, 'max_price') if q.get('max_price') is not None else 100000
+    spoken_price = re.search(r'\b(?:under|below|within)\s*(?:₹|rs\.?)?\s*(\d{1,6})\b', raw_query)
+    price_limit = q.get('max_price') if q.get('max_price') is not None else int(spoken_price.group(1)) if spoken_price else 100000
+    max_price = integer(price_limit, 1, 100000, 'max_price')
     max_eta = integer(q['max_eta'], 1, 1000, 'max_eta') if q.get('max_eta') is not None else 1000
     try:
         min_rating = float(q.get('min_rating', 0))
     except (TypeError, ValueError):
         raise Problem('INVALID_RATING', 'Rating must be 0–5')
     demand(0 <= min_rating <= 5, 'INVALID_RATING', 'Rating must be 0–5')
-    spice_min = integer(q.get('spice_min', 0), 0, 5, 'spice_min')
+    spoken_spicy = bool(re.search(r'\b(?:spicy|kaaram|karam|hot)\b', raw_query))
+    spice_min = integer(q.get('spice_min', 3 if spoken_spicy else 0), 0, 5, 'spice_min')
     spice_max = integer(q.get('spice_max', 5), 0, 5, 'spice_max')
     c = db.get(Cart, uid)
     budget = min(p.budget, c.active_budget or p.budget, max_price)
@@ -209,9 +237,10 @@ def search(db, uid, q):
         Restaurant.city == city, Dish.price <= budget, Restaurant.rating >= min_rating, Dish.rating >= min_rating)
     if q.get('cuisine'):
         query = query.where(Restaurant.cuisine.ilike(f"%{q['cuisine']}%"))
-    if q.get('query'):
-        term = f"%{q['query']}%"
-        query = query.where(Dish.name.ilike(term) | Restaurant.name.ilike(term))
+    phrases = normalize_food_query(q.get('query'))
+    if phrases:
+        query = query.where(or_(*(and_(*(or_(Dish.name.ilike(f'%{word}%'), Restaurant.name.ilike(f'%{word}%'))
+                                       for word in phrase.split())) for phrase in phrases)))
     matches = []
     for d, r in db.execute(query.order_by(Dish.rating.desc(), Dish.id)).all():
         if not eligible(d, p, extra, requested_diet) or (c.active_diet and not eligible(d, p, extra, c.active_diet)) or not spice_min <= d.spice_level <= spice_max:

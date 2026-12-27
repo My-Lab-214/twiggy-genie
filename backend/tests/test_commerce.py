@@ -80,6 +80,14 @@ def test_search_filters_and_pagination():
         assert c.search(db, user_id, {'query': 'impossible nonexistent dish', 'limit': 5})['total'] == 0
         mild = c.search(db, user_id, {'spice_min': 0, 'spice_max': 0, 'open_only': False, 'limit': 5})
         assert mild['total'] > 0 and all(item['spice_level'] == 0 for item in mild['items'])
+        biryani = c.search(db, user_id, {'query': 'biryani', 'open_only': False})
+        typo = c.search(db, user_id, {'query': 'biriyani', 'open_only': False})
+        assert biryani['total'] > 0 and [x['id'] for x in typo['items']] == [x['id'] for x in biryani['items']]
+        assert c.normalize_food_query('paneer gravy') == ['paneer butter masala', 'kadai paneer']
+        informal = c.search(db, user_id, {'query': 'spicy biriyani under ₹500', 'open_only': False})
+        assert informal['total'] > 0
+        assert all('biryani' in x['name'].lower() and x['spice_level'] >= 3 and x['price'] <= 500
+                   for x in informal['items'])
 
 
 def test_real_injected_description_never_enters_menu():

@@ -1,4 +1,6 @@
 import asyncio
+from contextlib import contextmanager
+from types import SimpleNamespace
 import pytest
 from backend.app import commerce as c
 from backend.app import agent
@@ -25,6 +27,52 @@ def test_provider_error_survives_transport_exception_group():
 
 def test_preview_token_is_not_sent_back_to_model_or_trace():
     preview = {'confirmation_id': 'test-confirmation', 'total': 231, 'high_value': False}
-    assert agent.model_tool_result('preview_order', preview) == {'total': 231, 'high_value': False}
+    assert agent.model_tool_result('preview_order', preview) == {'total': 231, 'high_value': False, 'items': []}
     assert agent.tool_summary('preview_order', preview) == 'Preview ready: ₹231'
     assert agent.tool_summary('add_to_cart', {'total': 231}) == 'Cart total ₹231'
+
+
+def test_equivalent_searches_share_one_tool_call_and_grounded_fallback(monkeypatch):
+    calls = []
+
+    class FakeContext:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def list_tools(self):
+            return SimpleNamespace(tools=[SimpleNamespace(name='search_restaurants', description='',
+                                                           input_schema={'type': 'object'})])
+
+        async def call_tool(self, name, args):
+            calls.append((name, args))
+            return SimpleNamespace(is_error=False, structured_content={
+                'total': 1, 'items': [{'id': 'D0001', 'restaurant_id': 'R001', 'name': 'Veg Biryani',
+                                      'price': 231, 'veg_type': 'veg', 'allergens': [], 'eta_minutes': 30,
+                                      'restaurant': {'name': 'Test restaurant'}}]})
+
+    @contextmanager
+    def fake_session():
+        yield object()
+
+    sequence = iter(['biriyani', 'biryani', 'biryani'])
+
+    async def fake_gemini(*_):
+        return {'candidates': [{'content': {'parts': [{'functionCall': {
+            'name': 'search_restaurants', 'args': {'query': next(sequence)}}}]}}]}
+
+    monkeypatch.setenv('GEMINI_API_KEY', 'test-only')
+    monkeypatch.setattr(agent, 'mcp_client', lambda _: asyncio.sleep(0, result=(FakeContext(), FakeContext())))
+    monkeypatch.setattr(agent, 'gemini', fake_gemini)
+    monkeypatch.setattr(agent, 'session', fake_session)
+    monkeypatch.setattr(agent, 'save', lambda *_: None)
+    monkeypatch.setattr(agent, 'conversation_state', lambda *_: (
+        'conversation', {'city': 'Bengaluru', 'budget': 500}, None, [('user', 'biryani')], [],
+        {'restaurant_id': None, 'total': 0, 'budget_remaining': 500, 'items': []}, []))
+    result = asyncio.run(agent.run_turn('user', 'Bearer test', 'biryani'))
+    assert len(calls) == 1
+    assert 'Veg Biryani (₹231)' in result['message']
+    assert 'tool limit' not in result['message'].lower()
+    assert len(result['trace']) == 3
